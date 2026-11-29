@@ -95,8 +95,9 @@ function Arm({ side = 1, armRef, elbowRef, children }) {
           <sphereGeometry args={[0.13, 28, 28]} />
           <meshPhysicalMaterial color={NAVY} roughness={0.34} metalness={0.65} />
         </mesh>
-        {/* forearm — its top cap sits inside the elbow ball, so the joint reads as one piece */}
-        <mesh position={[0.02 * side, -0.17, 0.03]} rotation={[0.14, 0, -0.14 * side]}>
+        {/* forearm — centred on the elbow axis so it stays in a straight line
+            with the upper arm; its top cap sits inside the elbow ball */}
+        <mesh position={[0, -0.17, 0]}>
           <capsuleGeometry args={[0.082, 0.24, 8, 24]} />
           <meshPhysicalMaterial
             color={CERAMIC_WARM}
@@ -107,12 +108,12 @@ function Arm({ side = 1, armRef, elbowRef, children }) {
           />
         </mesh>
         {children}
-        {/* palm — overlaps the forearm's end so the wrist reads as one piece */}
-        <mesh position={[0.06 * side, -0.36, 0.08]}>
+        {/* palm — centred on the forearm's axis so the hand lines up with the arm */}
+        <mesh position={[0, -0.36, 0]}>
           <sphereGeometry args={[0.095, 24, 24]} />
           <meshPhysicalMaterial color={NAVY} roughness={0.36} metalness={0.6} />
         </mesh>
-        <mesh position={[0.06 * side, -0.4, 0.14]}>
+        <mesh position={[0, -0.4, 0.07]}>
           <sphereGeometry args={[0.028, 16, 16]} />
           <meshStandardMaterial color={TEAL_LIGHT} emissive={TEAL} emissiveIntensity={2.4} toneMapped={false} />
         </mesh>
@@ -260,13 +261,14 @@ function idleArmTargets(anim, elapsed, t, side) {
       const up = elapsed < 0.35 ? smooth(elapsed / 0.35) : 1
       const down = elapsed > 2.8 ? 1 - smooth(Math.min(1, (elapsed - 2.8) / 0.6)) : 1
       const lift = up * down
-      // The wave lives in the forearm, so the hand stays beside the head.
-      const wave = elapsed > 0.35 && elapsed < 2.8 ? Math.sin((elapsed - 0.35) * 7) * 0.45 : 0
+      // The whole straight arm waves from the shoulder, so the forearm and hand
+      // stay in line with the upper arm while it moves.
+      const wave = elapsed > 0.35 && elapsed < 2.8 ? Math.sin((elapsed - 0.35) * 7) * 0.28 : 0
       return {
-        rz: (ARM_REST + (2.5 - ARM_REST) * lift) * side,
+        rz: (ARM_REST + (2.5 - ARM_REST) * lift + wave * lift) * side,
         rx: -0.25 * lift,
-        ez: (-0.35 + wave) * lift,
-        ex: -0.15 * lift,
+        ez: 0,
+        ex: 0,
       }
     }
     return { rz: ARM_REST * side, rx: 0, ez: Math.sin(elapsed * 2) * 0.08, ex: 0 }
@@ -576,13 +578,9 @@ if (!reduced && !externalPose) {
   if (stride < 0.08) {
     // Standing: gentle, slightly asymmetric hand movements.
     const phase = t * 1.15 + side * 0.9
-    const secondary = t * 1.7 + side * 1.4
 
     // Tiny shoulder movements make the arms feel relaxed.
     const shoulderSway = Math.sin(phase) * 0.065
-
-    // Small elbow bends create more expressive hand movement.
-    const elbowBend = Math.sin(secondary) * 0.11
 
     // Occasional gentle outward hand movement.
     const littleGesture = Math.max(
@@ -593,8 +591,9 @@ if (!reduced && !externalPose) {
     return {
       rz: (ARM_REST + shoulderSway + littleGesture) * side,
       rx: -0.035 + Math.sin(phase * 0.7) * 0.035,
-      ez: (elbowBend - 0.035) * side,
-      ex: Math.sin(secondary) * 0.045,
+      // Elbow stays straight at rest so the forearm lines up with the upper arm.
+      ez: 0,
+      ex: 0,
     }
   }
 
