@@ -17,6 +17,11 @@ const SAND = '#d4c4a8'
 const TEAL = '#5cd6c0'
 const TEAL_LIGHT = '#a8f4e3'
 
+// Resting arm angle (radians): the arm hangs a few degrees out from vertical so
+// the limb clears the wide torso instead of sinking into it. Every pose below
+// eases out of this same angle.
+const ARM_REST = 0.18
+
 /** Soft studio reflections so the ceramic shell reads as a real 3D object. */
 function StudioEnvironment() {
   const { gl, scene } = useThree()
@@ -63,21 +68,21 @@ function useReducedMotion() {
  */
 function Arm({ side = 1, armRef, elbowRef, children }) {
   return (
-    <group ref={armRef} position={[0.56 * side, 0.4, 0]} rotation={[0, 0, -0.26 * side]}>
-      {/* shoulder cap */}
+    <group ref={armRef} position={[0.56 * side, 0.4, 0]} rotation={[0, 0, ARM_REST * side]}>
+      {/* shoulder cap — the socket pad on the body wraps around its inner side */}
       <mesh>
-        <sphereGeometry args={[0.17, 32, 32]} />
+        <sphereGeometry args={[0.175, 32, 32]} />
         <meshPhysicalMaterial color={NAVY} roughness={0.32} metalness={0.7} clearcoat={0.8} />
       </mesh>
       <mesh rotation={[0, 0, Math.PI / 2]}>
-        <torusGeometry args={[0.17, 0.016, 12, 40]} />
+        <torusGeometry args={[0.176, 0.014, 12, 40]} />
         <meshStandardMaterial color={TEAL} emissive={TEAL} emissiveIntensity={1.4} toneMapped={false} />
       </mesh>
-      {/* upper arm */}
+      {/* upper arm — reaches from inside the shoulder ball down into the elbow ball */}
       <mesh position={[0.02 * side, -0.24, 0]}>
-        <capsuleGeometry args={[0.1, 0.22, 8, 24]} />
+        <capsuleGeometry args={[0.1, 0.3, 8, 24]} />
         <meshPhysicalMaterial
-          color={CERAMIC}
+          color={CERAMIC_WARM}
           roughness={0.3}
           metalness={0.06}
           clearcoat={1}
@@ -87,12 +92,12 @@ function Arm({ side = 1, armRef, elbowRef, children }) {
       {/* elbow — the forearm pivots here */}
       <group ref={elbowRef} position={[0.02 * side, -0.44, 0]}>
         <mesh>
-          <sphereGeometry args={[0.105, 28, 28]} />
+          <sphereGeometry args={[0.13, 28, 28]} />
           <meshPhysicalMaterial color={NAVY} roughness={0.34} metalness={0.65} />
         </mesh>
-        {/* forearm */}
-        <mesh position={[0.04 * side, -0.19, 0.05]} rotation={[0.18, 0, -0.16 * side]}>
-          <capsuleGeometry args={[0.082, 0.2, 8, 24]} />
+        {/* forearm — its top cap sits inside the elbow ball, so the joint reads as one piece */}
+        <mesh position={[0.02 * side, -0.17, 0.03]} rotation={[0.14, 0, -0.14 * side]}>
+          <capsuleGeometry args={[0.082, 0.24, 8, 24]} />
           <meshPhysicalMaterial
             color={CERAMIC_WARM}
             roughness={0.32}
@@ -102,12 +107,12 @@ function Arm({ side = 1, armRef, elbowRef, children }) {
           />
         </mesh>
         {children}
-        {/* palm */}
-        <mesh position={[0.08 * side, -0.39, 0.1]}>
+        {/* palm — overlaps the forearm's end so the wrist reads as one piece */}
+        <mesh position={[0.06 * side, -0.36, 0.08]}>
           <sphereGeometry args={[0.095, 24, 24]} />
           <meshPhysicalMaterial color={NAVY} roughness={0.36} metalness={0.6} />
         </mesh>
-        <mesh position={[0.08 * side, -0.43, 0.16]}>
+        <mesh position={[0.06 * side, -0.4, 0.14]}>
           <sphereGeometry args={[0.028, 16, 16]} />
           <meshStandardMaterial color={TEAL_LIGHT} emissive={TEAL} emissiveIntensity={2.4} toneMapped={false} />
         </mesh>
@@ -195,16 +200,16 @@ function smooth(t) {
  *
  * Geometry rule for every pose: a POSITIVE `rz` lifts an arm up and outward on
  * its own side (the left arm mirrors with a negative value on its side). The
- * arm group starts hanging at `-0.26 * side`, so raising always increases the
+ * arm group starts hanging at `ARM_REST * side`, so raising always increases the
  * angle towards `π` — a raised arm never sweeps across the torso or swings
  * behind the head, which is what used to make the hands disappear mid-move.
  * `rx` tips the arm towards the camera (negative = forward), keeping the hands
  * in front of the body silhouette.
  */
 function idleArmTargets(anim, elapsed, t, side) {
-  const rest = { rz: -0.26 * side, rx: 0, ez: 0, ex: 0 }
+  const rest = { rz: ARM_REST * side, rx: 0, ez: 0, ex: 0 }
   const raise = (angle, p, extra = {}) => ({
-    rz: (-0.26 + (angle + 0.26) * p) * side,
+    rz: (ARM_REST + (angle - ARM_REST) * p) * side,
     rx: (extra.rx ?? 0) * p,
     ez: (extra.ez ?? 0) * side * p,
     ex: (extra.ex ?? 0) * p,
@@ -229,7 +234,7 @@ function idleArmTargets(anim, elapsed, t, side) {
     }
     const p = smooth(Math.min(1, (elapsed - 8) / 0.5))
     return {
-      rz: (2.15 - (2.15 + 0.26) * p) * side,
+      rz: (2.15 - (2.15 - ARM_REST) * p) * side,
       rx: -0.3 * (1 - p),
       ez: -0.2 * side * (1 - p),
       ex: -0.1 * (1 - p),
@@ -243,7 +248,7 @@ function idleArmTargets(anim, elapsed, t, side) {
     if (elapsed < 4.0) return { rz: 2.2 * side, rx: -0.3, ez: -0.2 * side, ex: 0 }
     const p = smooth(Math.min(1, (elapsed - 4.0) / 0.6))
     return {
-      rz: (2.2 - (2.2 + 0.26) * p) * side,
+      rz: (2.2 - (2.2 - ARM_REST) * p) * side,
       rx: -0.3 * (1 - p),
       ez: -0.2 * side * (1 - p),
       ex: 0,
@@ -258,13 +263,13 @@ function idleArmTargets(anim, elapsed, t, side) {
       // The wave lives in the forearm, so the hand stays beside the head.
       const wave = elapsed > 0.35 && elapsed < 2.8 ? Math.sin((elapsed - 0.35) * 7) * 0.45 : 0
       return {
-        rz: (-0.26 + (2.5 + 0.26) * lift) * side,
+        rz: (ARM_REST + (2.5 - ARM_REST) * lift) * side,
         rx: -0.25 * lift,
         ez: (-0.35 + wave) * lift,
         ex: -0.15 * lift,
       }
     }
-    return { rz: -0.26 * side, rx: 0, ez: Math.sin(elapsed * 2) * 0.08, ex: 0 }
+    return { rz: ARM_REST * side, rx: 0, ez: Math.sin(elapsed * 2) * 0.08, ex: 0 }
   }
 
   if (anim === 'stretch') {
@@ -273,7 +278,7 @@ function idleArmTargets(anim, elapsed, t, side) {
     if (elapsed < 3.0) return { rz: 2.85 * side, rx: -0.15, ez: -0.1 * side, ex: 0 }
     const p = smooth(Math.min(1, (elapsed - 3.0) / 0.8))
     return {
-      rz: (2.85 - (2.85 + 0.26) * p) * side,
+      rz: (2.85 - (2.85 - ARM_REST) * p) * side,
       rx: -0.15 * (1 - p),
       ez: -0.1 * side * (1 - p),
       ex: 0,
@@ -289,7 +294,7 @@ function idleArmTargets(anim, elapsed, t, side) {
     // Arms swing slightly outward with each hop.
     const bouncePhase = Math.sin(elapsed * 4)
     return {
-      rz: (-0.26 + bouncePhase * 0.15) * side,
+      rz: (ARM_REST + bouncePhase * 0.15) * side,
       rx: 0,
       ez: 0,
       ex: 0,
@@ -305,7 +310,7 @@ function idleArmTargets(anim, elapsed, t, side) {
       ? Math.abs(Math.sin((elapsed * Math.PI) / 0.5))
       : 0
     return {
-      rz: 0.15 * side * open,
+      rz: (ARM_REST + (0.15 - ARM_REST) * open) * side,
       rx: -0.8 * open,
       ez: (-0.8 + clapOpen * 0.35) * side * open,
       ex: -0.25 * open,
@@ -318,7 +323,7 @@ function idleArmTargets(anim, elapsed, t, side) {
       ? smooth(elapsed / 0.6)
       : elapsed > 2.2 ? 1 - smooth(Math.min(1, (elapsed - 2.2) / 0.6)) : 1
     return {
-      rz: (-0.26 + 1.5 * p) * side,
+      rz: (ARM_REST + 1.5 * p) * side,
       rx: -0.45 * p,
       ez: -0.95 * side * p,
       ex: -0.3 * p,
@@ -328,7 +333,7 @@ function idleArmTargets(anim, elapsed, t, side) {
   if (anim === 'nod') {
     // Arms rest, a small sway follows the nodding head.
     return {
-      rz: (-0.26 + Math.sin(elapsed * 5) * 0.05) * side,
+      rz: (ARM_REST + Math.sin(elapsed * 5) * 0.05) * side,
       rx: -0.06,
       ez: 0,
       ex: 0,
@@ -341,7 +346,7 @@ function idleArmTargets(anim, elapsed, t, side) {
       ? smooth(elapsed / 0.7)
       : elapsed > 2.4 ? 1 - smooth(Math.min(1, (elapsed - 2.4) / 0.7)) : 1
     return {
-      rz: (-0.26 + 0.24 * p) * side,
+      rz: (ARM_REST + 0.24 * p) * side,
       rx: 0.35 * p,
       ez: 0.2 * side * p,
       ex: 0,
@@ -354,7 +359,7 @@ function idleArmTargets(anim, elapsed, t, side) {
       ? smooth(elapsed / 0.5)
       : elapsed > 2.5 ? 1 - smooth(Math.min(1, (elapsed - 2.5) / 0.5)) : 1
     return {
-      rz: (-0.26 + 1.1 * p) * side,
+      rz: (ARM_REST + 1.1 * p) * side,
       rx: -0.2 * p,
       ez: -0.45 * side * p,
       ex: -0.1 * p,
@@ -586,7 +591,7 @@ if (!reduced && !externalPose) {
     ) * 0.07
 
     return {
-      rz: (-0.26 + shoulderSway + littleGesture) * side,
+      rz: (ARM_REST + shoulderSway + littleGesture) * side,
       rx: -0.035 + Math.sin(phase * 0.7) * 0.035,
       ez: (elbowBend - 0.035) * side,
       ex: Math.sin(secondary) * 0.045,
@@ -599,14 +604,14 @@ if (!reduced && !externalPose) {
   ) * stride * 0.24
 
   return {
-    rz: (-0.26 + walkingSwing) * side,
+    rz: (ARM_REST + walkingSwing) * side,
     rx: 0,
     ez: Math.sin(gait.current.phase + side) * stride * 0.12 * side,
     ex: 0,
   }
 }
 
-return { rz: -0.26 * side, rx: 0, ez: 0, ex: 0 }
+return { rz: ARM_REST * side, rx: 0, ez: 0, ex: 0 }
     }
 
     // When an idle animation is active, override the arm targets
@@ -919,6 +924,15 @@ const yaw = contentLook + movementLook + naturalLook
         <capsuleGeometry args={[0.032, 0.2, 6, 20]} />
         <meshStandardMaterial color={SAND} metalness={0.4} roughness={0.45} />
       </mesh>
+
+      {/* shoulder sockets — ceramic pads that seat the arm balls into the torso,
+          so the shoulder never shows a gap when the arm is raised */}
+      {[1, -1].map((side) => (
+        <mesh key={`socket-${side}`} position={[0.45 * side, 0.36, 0]} scale={[1, 1.05, 1]}>
+          <sphereGeometry args={[0.185, 32, 32]} />
+          <meshPhysicalMaterial color={CERAMIC} roughness={0.28} metalness={0.07} clearcoat={1} clearcoatRoughness={0.2} />
+        </mesh>
+      ))}
 
       {/* shoulder arms */}
       <Arm side={1} armRef={rightArmRef} elbowRef={rightElbowRef}>
