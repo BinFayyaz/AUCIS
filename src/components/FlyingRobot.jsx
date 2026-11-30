@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import Robot3D from './Robot3D.jsx'
-import RobotSparks from './RobotSparks.jsx'
-import RobotThoughtBubble from './RobotThoughtBubble.jsx'
 import { getJoinRobotTarget } from '../lib/joinSequence.js'
 import { dampTowards } from '../lib/robotFlight.js'
 import { useRobotIdle, useWelcomeAnimation, IDLE_DURATIONS } from '../lib/robotIdle.js'
@@ -311,8 +309,7 @@ export default function FlyingRobot({ joinPhase }) {
                 motionRef={motion}
                 idleAnimation={!isJoining ? activeAnimation : null}
               />
-              <RobotSparks mode={mode} />
-              {shouldGreet && <RobotThoughtBubble />}
+             
             </div>
           </div>
         </div>
