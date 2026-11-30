@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Robot3D from './Robot3D.jsx'
-import RobotSparks from './RobotSparks.jsx'
 import { dampTowards, travelSpeed } from '../lib/robotFlight.js'
 import './PageRobot.css'
 
@@ -46,7 +45,6 @@ export default function PageRobot({ pose = 'upright', className = '' }) {
   const lastY = useRef(0)
   const settle = useRef(null)
   const [flying, setFlying] = useState(false)
-  const [mode, setMode] = useState('idle')
   const [tilt, setTilt] = useState(0)
 
   useEffect(() => {
@@ -104,11 +102,9 @@ export default function PageRobot({ pose = 'upright', className = '' }) {
       lastY.current = y
       if (Math.abs(delta) > 1) {
         setTilt(Math.max(-7, Math.min(7, delta * 0.28)))
-        setMode(delta > 0 ? 'down' : 'up')
         window.clearTimeout(settle.current)
         settle.current = window.setTimeout(() => {
           setTilt(0)
-          setMode('idle')
         }, 260)
       }
     }
@@ -173,7 +169,6 @@ export default function PageRobot({ pose = 'upright', className = '' }) {
         <div ref={layerRef} className="page-robot-layer" aria-hidden="true">
           <div className="page-robot-tilt" style={{ transform: `rotate(${tilt}deg)` }}>
             <Robot3D pose={resting && !flying ? 'recumbent' : 'upright'} motionRef={motion} />
-            <RobotSparks mode={mode} />
           </div>
         </div>,
         document.body,

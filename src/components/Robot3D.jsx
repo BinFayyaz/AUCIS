@@ -376,8 +376,6 @@ function Robot({ reduced, externalPose, motionRef, pose: stance, idleAnimation, 
   const body = useRef(null)
   const head = useRef(null)
   const core = useRef(null)
-  const orbA = useRef(null)
-  const orbB = useRef(null)
   const [pose, setPose] = useState('idle')
   const poseTimer = useRef(null)
   const leftArmRef = useRef(null)
@@ -818,19 +816,6 @@ const yaw = contentLook + movementLook + naturalLook
     if (core.current) {
       core.current.material.emissiveIntensity = reduced ? 1.8 : 1.7 + Math.sin(t * 2.2) * 0.5
     }
-
-    if (!reduced) {
-      if (orbA.current) {
-        orbA.current.position.x = Math.cos(t * 0.8) * 1.12
-        orbA.current.position.z = Math.sin(t * 0.8) * 1.12
-        orbA.current.position.y = 0.5 + Math.sin(t * 1.4) * 0.09
-      }
-      if (orbB.current) {
-        orbB.current.position.x = Math.cos(-t * 0.62 + 2.1) * 1.24
-        orbB.current.position.z = Math.sin(-t * 0.62 + 2.1) * 1.24
-        orbB.current.position.y = -0.35 + Math.cos(t * 1.1) * 0.08
-      }
-    }
   })
 
   // Arms-only render: a second transparent canvas draws just the arms above
@@ -977,15 +962,6 @@ const yaw = contentLook + movementLook + naturalLook
         />
       </mesh>
 
-      {/* ---- orbit accents ---- */}
-      <mesh ref={orbA} position={[1.12, 0.5, 0]}>
-        <sphereGeometry args={[0.045, 20, 20]} />
-        <meshStandardMaterial color={TEAL_LIGHT} emissive={TEAL} emissiveIntensity={2.4} toneMapped={false} />
-      </mesh>
-      <mesh ref={orbB} position={[-1.2, -0.35, 0]}>
-        <sphereGeometry args={[0.035, 20, 20]} />
-        <meshStandardMaterial color={SAND} emissive={SAND} emissiveIntensity={1.2} toneMapped={false} />
-      </mesh>
     </group>
   )
 }
@@ -1022,7 +998,6 @@ export default function Robot3D({
 }) {
   return (
     <div className={`robot-3d ${className}`}>
-      {!armsOnly && <div className="robot-3d-glow" aria-hidden="true" />}
       <Canvas
         className="robot-3d-canvas"
         dpr={[1, 1.8]}
