@@ -22,6 +22,7 @@ const TAP_ORDER = ['ThumbsUp', 'Yes', 'Wave', 'Jump']
 // Hidden cheat code: type this anywhere on the page and the robot takes the stage.
 const DANCE_CODE = 'jackson'
 const DANCE_LENGTH = 30000
+const DANCE_SONG = '/audio/disco-groove.mp3'
 const DISCO_BEAMS = [
   { color: 'rgba(255, 45, 117, 0.55)', duration: '5.2s', delay: '0s' },
   { color: 'rgba(58, 209, 255, 0.5)', duration: '6.1s', delay: '-1.2s' },
@@ -50,6 +51,7 @@ function canUseWebGL() {
 export default function RobotStage({ lines = DEFAULT_LINES, greeting, className = '', hint = 'Tap the robot' }) {
   const boxRef = useRef(null)
   const apiRef = useRef(null)
+  const audioRef = useRef(null)
   const tapRef = useRef(0)
   const bubbleTimer = useRef(0)
   const [status, setStatus] = useState('loading') // loading | ready | fallback
@@ -187,6 +189,20 @@ export default function RobotStage({ lines = DEFAULT_LINES, greeting, className 
     }
   }, [])
 
+  // The dance has its own soundtrack; the keypress that starts it counts as a gesture.
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio) return undefined
+    if (dancing) {
+      audio.currentTime = 0
+      audio.volume = 0.55
+      audio.play().catch(() => {})
+    } else {
+      audio.pause()
+    }
+    return () => audio.pause()
+  }, [dancing])
+
   const onTap = () => {
     const api = apiRef.current
     if (!api) return
@@ -205,6 +221,8 @@ export default function RobotStage({ lines = DEFAULT_LINES, greeting, className 
           </p>
         )}
       </div>
+
+      <audio ref={audioRef} src={DANCE_SONG} loop preload="none" className="hidden" aria-hidden="true" />
 
       <button
         type="button"

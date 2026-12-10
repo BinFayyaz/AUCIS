@@ -45,18 +45,16 @@ const FADE = 0.4 // seconds for every cross-fade
 const BASE_YAW = -0.32 // turned a little towards the page text
 const GESTURES = ['Wave', 'ThumbsUp', 'Yes']
 
-// Cheat-code dance: the clip is 3.33 s long, so stage moves change on its half-beat.
-const DANCE_BEAT = 3.333 / 2
-const DANCE_MOVES = [
-  { x: 0, spin: 0 }, // centre pose
-  { x: -0.5, spin: 0 }, // moonwalk glide left
-  { x: 0.5, spin: 0 }, // glide right
-  { x: 0, spin: Math.PI * 2 }, // full spin
-  { x: -0.35, spin: 0 },
-  { x: 0.35, spin: 0 },
-  { x: 0, spin: -Math.PI * 2 }, // spin back
-  { x: 0, spin: 0 },
-]
+// Cheat-code dance: a routine of short sections, each with its own tempo and
+// move, so the robot never settles into one repeating loop.
+const DANCE_MOVES = {
+  glide: { speed: 1.05, length: 2.4, x: () => (Math.random() < 0.5 ? -0.55 : 0.55), spin: () => 0 },
+  spin: { speed: 1.25, length: 1.7, x: () => 0, spin: () => (Math.random() < 0.5 ? -1 : 1) * Math.PI * 2 },
+  slow: { speed: 0.6, length: 2.9, x: () => (Math.random() - 0.5) * 0.7, spin: () => 0 }, // slow-motion groove
+  burst: { speed: 1.5, length: 1.1, x: () => (Math.random() - 0.5) * 0.45, spin: () => 0 }, // fast feet
+  sway: { speed: 0.85, length: 2.2, x: () => (Math.random() - 0.5) * 0.3, spin: () => 0 },
+}
+const DANCE_KINDS = Object.keys(DANCE_MOVES)
 const DISCO_HUES = [330, 190, 275, 48]
 
 /** Mirror-ball floor + orbiting coloured lights for the cheat-code dance. */
@@ -229,9 +227,11 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
   // Cheat-code dance state
   let dancing = false
   let danceTime = 0
-  let danceStep = -1
+  let danceSectionEnd = 0
+  let danceKind = ''
   let danceSide = 0
   let danceSpin = 0
+  let danceTempo = 1
   let disco = null
   let stageEl = null
   const stageView = { halfWidth: 1 }
@@ -378,16 +378,23 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     renderer.render(scene, camera)
   }
 
+  /** Pick the next routine section: new tempo, new move, never the same twice in a row. */
+  function nextDanceSection() {
+    let kind = danceKind
+    while (kind === danceKind) kind = DANCE_KINDS[Math.floor(Math.random() * DANCE_KINDS.length)]
+    danceKind = kind
+    const move = DANCE_MOVES[kind]
+    danceTempo = move.speed
+    danceSide = move.x()
+    danceSpin += move.spin()
+    danceSectionEnd = danceTime + move.length * (0.85 + Math.random() * 0.3)
+    actions.Dance?.setEffectiveTimeScale(danceTempo)
+  }
+
   /** Move the robot across the whole page and keep the disco lights running. */
   function updateDance(dt) {
     danceTime += dt
-    const step = Math.floor(danceTime / DANCE_BEAT)
-    if (step !== danceStep) {
-      danceStep = step
-      const move = DANCE_MOVES[step % DANCE_MOVES.length]
-      danceSide = move.x
-      danceSpin += move.spin
-    }
+    if (danceTime >= danceSectionEnd) nextDanceSection()
 
     const maxX = Math.max(0, stageView.halfWidth - height * 0.34)
     rig.position.x = damp(rig.position.x, danceSide * maxX, 2.4, dt)
@@ -397,7 +404,7 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     if (!disco) return
     const radius = height * 2.6
     disco.lights.forEach((light, i) => {
-      const angle = danceTime * 1.7 + light.userData.phase
+      const angle = danceTime * 1.7 * danceTempo + light.userData.phase
       light.position.set(
         Math.cos(angle) * radius,
         height * (1.7 + 0.45 * Math.sin(angle * 1.7 + i)),
@@ -405,7 +412,7 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
       )
       light.color.setHSL((danceTime * 0.22 + i * 0.25) % 1, 1, 0.6)
     })
-    disco.floor.rotation.z = danceTime * 0.22
+    disco.floor.rotation.z += dt * 0.22 * danceTempo
   }
 
   /** Cheat code: dance on the whole page. Returns false when it cannot start. */
@@ -415,12 +422,15 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     busy = true
     expressionTarget = 0.6
     danceTime = 0
-    danceStep = -1
+    danceSectionEnd = 2.4
+    danceKind = ''
     danceSide = 0
     danceSpin = 0
+    danceTempo = 0.95
     rig.position.x = 0
     rig.rotation.z = 0
     fadeTo('Dance')
+    actions.Dance.setEffectiveTimeScale(danceTempo)
 
     if (!disco) disco = buildDisco(height)
     scene.add(disco.group)
