@@ -196,12 +196,13 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     if (obj.name === 'Torso') torso = obj
   })
 
-  // Leg bones for the moonwalk. The rig repeats a couple of bone names, so keep
+  // Leg bones for the moonwalk. three.js strips dots from glTF node names
+  // ("UpperLeg.L" -> "UpperLegL"), and the rig repeats a couple of names, so keep
   // the first of each (the parent of the chain) and remember its rest rotation.
   const legBones = {}
   model.traverse((obj) => {
     if (!obj.isBone || legBones[obj.name]) return
-    if (obj.name === 'UpperLeg.L' || obj.name === 'LowerLeg.L' || obj.name === 'UpperLeg.R' || obj.name === 'LowerLeg.R') {
+    if (obj.name === 'UpperLegL' || obj.name === 'LowerLegL' || obj.name === 'UpperLegR' || obj.name === 'LowerLegR') {
       legBones[obj.name] = obj
     }
   })
@@ -217,16 +218,16 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
   const footBones = {}
   model.traverse((obj) => {
     if (!obj.isBone || footBones[obj.name]) return
-    if (obj.name === 'Foot.L' || obj.name === 'Foot.R') footBones[obj.name] = obj
+    if (obj.name === 'FootL' || obj.name === 'FootR') footBones[obj.name] = obj
   })
   model.updateMatrixWorld(true)
   const footRest = {}
   const footRestPos = {}
   const footPivot = {} // shoe centre in shin space: the tilt pivots there, so it never pulls off the leg
   for (const side of ['L', 'R']) {
-    const key = `Foot.${side}`
+    const key = `Foot${side}`
     const foot = footBones[key]
-    const shin = legBones[`LowerLeg.${side}`]
+    const shin = legBones[`LowerLeg${side}`]
     if (!foot || !shin) continue
     shin.attach(foot)
     footRest[key] = foot.quaternion.clone()
@@ -243,6 +244,7 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     }
   }
   const footLift = { L: 0, R: 0 } // moonwalk heel lift per side
+  // (debug hook removed)
 
   // --- Animation ---
   const mixer = new AnimationMixer(model)
@@ -457,10 +459,10 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
    */
   function poseMoonLeg(upperName, lowerName, q) {
     const turn = q * Math.PI * 2
-    const hip = 0.3 * Math.cos(turn)
-    const knee = 0.08 + 0.55 * Math.max(0, Math.sin(turn))
+    const hip = 0.24 * Math.cos(turn)
+    const knee = 0.05 + 0.28 * Math.max(0, Math.sin(turn))
     // Heel up on the ball of the foot while the leg swings through.
-    footLift[upperName.endsWith('.L') ? 'L' : 'R'] = moonBlend * 0.55 * Math.max(0, Math.sin(turn))
+    footLift[upperName.endsWith('L') ? 'L' : 'R'] = moonBlend * 0.3 * Math.max(0, Math.sin(turn))
     const upper = legBones[upperName]
     const lower = legBones[lowerName]
     if (upper) {
@@ -479,16 +481,16 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
    */
   function applyFeet() {
     for (const side of ['L', 'R']) {
-      const foot = footBones[`Foot.${side}`]
-      const thigh = legBones[`UpperLeg.${side}`]
-      const shin = legBones[`LowerLeg.${side}`]
+      const foot = footBones[`Foot${side}`]
+      const thigh = legBones[`UpperLeg${side}`]
+      const shin = legBones[`LowerLeg${side}`]
       if (!foot || !thigh || !shin) continue
-      _relQ.copy(legRest[`UpperLeg.${side}`]).invert().multiply(thigh.quaternion)
+      _relQ.copy(legRest[`UpperLeg${side}`]).invert().multiply(thigh.quaternion)
       const thighPitch = 2 * Math.atan2(_relQ.x, _relQ.w)
-      _relQ.copy(legRest[`LowerLeg.${side}`]).invert().multiply(shin.quaternion)
+      _relQ.copy(legRest[`LowerLeg${side}`]).invert().multiply(shin.quaternion)
       const shinPitch = 2 * Math.atan2(_relQ.x, _relQ.w)
       const pitch = -(thighPitch + shinPitch) + footLift[side]
-      const key = `Foot.${side}`
+      const key = `Foot${side}`
       _pitchQ.setFromAxisAngle(MOON_AXIS, pitch)
       foot.quaternion.copy(footRest[key]).premultiply(_pitchQ)
       foot.position.copy(footRestPos[key]).sub(footPivot[key]).applyQuaternion(_pitchQ).add(footPivot[key])
@@ -509,14 +511,26 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     rig.rotation.y = damp(rig.rotation.y, moon ? moonFacing : danceSpin, moon ? 3 : 2.2, dt)
     rig.rotation.z = damp(rig.rotation.z, moon ? 0 : -danceSide * 0.07, 2.6, dt)
 
+    let dip = 0.03 * moonBlend
     if (moonBlend > 0.01) {
       const cycle = (moonTime / 1.15) % 1
-      poseMoonLeg('UpperLeg.L', 'LowerLeg.L', cycle)
-      poseMoonLeg('UpperLeg.R', 'LowerLeg.R', (cycle + 0.5) % 1)
+      poseMoonLeg('UpperLegL', 'LowerLegL', cycle)
+      poseMoonLeg('UpperLegR', 'LowerLegR', (cycle + 0.5) % 1)
     } else {
       footLift.L = 0
       footLift.R = 0
+      // Keep the legs working between the big moves: the knees pump on the beat
+      // and the body dips with them, so the feet stay on the floor.
+      const bend = 0.06 + 0.4 * (0.5 + 0.5 * Math.sin(danceTime * 6 * danceTempo))
+      for (const name of ['LowerLegL', 'LowerLegR']) {
+        const lower = legBones[name]
+        if (!lower) continue
+        moonTarget.copy(legRest[name]).multiply(moonOffset.setFromAxisAngle(MOON_AXIS, bend))
+        lower.quaternion.slerp(moonTarget, 0.85)
+      }
+      dip = 0.88 * (1 - Math.cos(bend)) // shin length: a bent knee lifts the foot, so drop the body by it
     }
+    rig.position.y = damp(rig.position.y, -dip, 6, dt)
 
     if (!disco) return
     const radius = height * 2.6
@@ -548,6 +562,7 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     danceSpin = 0
     danceTempo = DANCE_MOVES.moonwalk.speed
     rig.position.x = 0
+    rig.position.y = 0
     rig.rotation.z = 0
     fadeTo('Dance')
     actions.Dance.setEffectiveTimeScale(danceTempo)
@@ -583,6 +598,7 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
       stageEl = null
     }
     rig.position.x = 0
+    rig.position.y = 0
     rig.rotation.set(0, BASE_YAW, 0)
     fit()
     requestRender()
