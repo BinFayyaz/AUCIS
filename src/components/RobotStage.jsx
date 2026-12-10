@@ -22,7 +22,7 @@ const TAP_ORDER = ['ThumbsUp', 'Yes', 'Wave', 'Jump']
 // Hidden cheat code: type this anywhere on the page and the robot takes the stage.
 const DANCE_CODE = 'jackson'
 const DANCE_LENGTH = 30000
-const DANCE_SONG = '/audio/disco-groove.mp3'
+const DANCE_SONG = '/audio/moonwalk-theme.mp3'
 const DISCO_BEAMS = [
   { color: 'rgba(255, 45, 117, 0.55)', duration: '5.2s', delay: '0s' },
   { color: 'rgba(58, 209, 255, 0.5)', duration: '6.1s', delay: '-1.2s' },

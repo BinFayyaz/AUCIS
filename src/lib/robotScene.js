@@ -27,6 +27,7 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PointLight,
+  Quaternion,
   RepeatWrapping,
   Scene,
   SRGBColorSpace,
@@ -48,6 +49,8 @@ const GESTURES = ['Wave', 'ThumbsUp', 'Yes']
 // Cheat-code dance: a routine of short sections, each with its own tempo and
 // move, so the robot never settles into one repeating loop.
 const DANCE_MOVES = {
+  // The signature move: profile view, feet sliding back while the body travels forward.
+  moonwalk: { speed: 0.9, length: 4.2, x: () => (Math.random() < 0.5 ? -0.62 : 0.62), spin: () => 0 },
   glide: { speed: 1.05, length: 2.4, x: () => (Math.random() < 0.5 ? -0.55 : 0.55), spin: () => 0 },
   spin: { speed: 1.25, length: 1.7, x: () => 0, spin: () => (Math.random() < 0.5 ? -1 : 1) * Math.PI * 2 },
   slow: { speed: 0.6, length: 2.9, x: () => (Math.random() - 0.5) * 0.7, spin: () => 0 }, // slow-motion groove
@@ -193,6 +196,20 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     if (obj.name === 'Torso') torso = obj
   })
 
+  // Leg bones for the moonwalk. The rig repeats a couple of bone names, so keep
+  // the first of each (the parent of the chain) and remember its rest rotation.
+  const legBones = {}
+  model.traverse((obj) => {
+    if (!obj.isBone || legBones[obj.name]) return
+    if (obj.name === 'UpperLeg.L' || obj.name === 'LowerLeg.L' || obj.name === 'UpperLeg.R' || obj.name === 'LowerLeg.R') {
+      legBones[obj.name] = obj
+    }
+  })
+  const legRest = Object.fromEntries(Object.entries(legBones).map(([name, bone]) => [name, bone.quaternion.clone()]))
+  const MOON_AXIS = new Vector3(1, 0, 0) // every leg bone bends around its own local X
+  const moonTarget = new Quaternion()
+  const moonOffset = new Quaternion()
+
   // --- Animation ---
   const mixer = new AnimationMixer(model)
   const actions = {}
@@ -232,6 +249,9 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
   let danceSide = 0
   let danceSpin = 0
   let danceTempo = 1
+  let moonBlend = 0 // how much of the moonwalk leg pose is applied
+  let moonTime = 0
+  let moonFacing = 0
   let disco = null
   let stageEl = null
   const stageView = { halfWidth: 1 }
@@ -389,6 +409,30 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     danceSpin += move.spin()
     danceSectionEnd = danceTime + move.length * (0.85 + Math.random() * 0.3)
     actions.Dance?.setEffectiveTimeScale(danceTempo)
+    if (kind === 'moonwalk') {
+      moonTime = 0
+      moonFacing = -Math.sign(danceSide) * (Math.PI / 2) // profile view, facing against the glide
+    }
+  }
+
+  /**
+   * Moonwalk legs for one side at cycle position q (0 = trailing behind, 0.5 = under the body).
+   * The hip swings back and the knee bends on the return, so the foot slides along the floor.
+   */
+  function poseMoonLeg(upperName, lowerName, q) {
+    const turn = q * Math.PI * 2
+    const hip = 0.3 * Math.cos(turn)
+    const knee = 0.08 + 0.55 * Math.max(0, Math.sin(turn))
+    const upper = legBones[upperName]
+    const lower = legBones[lowerName]
+    if (upper) {
+      moonTarget.copy(legRest[upperName]).multiply(moonOffset.setFromAxisAngle(MOON_AXIS, hip))
+      upper.quaternion.slerp(moonTarget, moonBlend)
+    }
+    if (lower) {
+      moonTarget.copy(legRest[lowerName]).multiply(moonOffset.setFromAxisAngle(MOON_AXIS, knee))
+      lower.quaternion.slerp(moonTarget, moonBlend)
+    }
   }
 
   /** Move the robot across the whole page and keep the disco lights running. */
@@ -396,10 +440,20 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     danceTime += dt
     if (danceTime >= danceSectionEnd) nextDanceSection()
 
+    const moon = danceKind === 'moonwalk'
+    moonBlend = damp(moonBlend, moon ? 1 : 0, 5, dt)
+    if (moon) moonTime += dt
+
     const maxX = Math.max(0, stageView.halfWidth - height * 0.34)
-    rig.position.x = damp(rig.position.x, danceSide * maxX, 2.4, dt)
-    rig.rotation.y = damp(rig.rotation.y, danceSpin, 2.2, dt)
-    rig.rotation.z = damp(rig.rotation.z, -danceSide * 0.07, 2.6, dt)
+    rig.position.x = damp(rig.position.x, danceSide * maxX, moon ? 1.6 : 2.4, dt)
+    rig.rotation.y = damp(rig.rotation.y, moon ? moonFacing : danceSpin, moon ? 3 : 2.2, dt)
+    rig.rotation.z = damp(rig.rotation.z, moon ? 0 : -danceSide * 0.07, 2.6, dt)
+
+    if (moonBlend > 0.01) {
+      const cycle = (moonTime / 1.15) % 1
+      poseMoonLeg('UpperLeg.L', 'LowerLeg.L', cycle)
+      poseMoonLeg('UpperLeg.R', 'LowerLeg.R', (cycle + 0.5) % 1)
+    }
 
     if (!disco) return
     const radius = height * 2.6
@@ -422,11 +476,14 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     busy = true
     expressionTarget = 0.6
     danceTime = 0
-    danceSectionEnd = 2.4
-    danceKind = ''
-    danceSide = 0
+    danceKind = 'moonwalk' // the show opens with the signature move
+    danceSide = Math.random() < 0.5 ? -0.62 : 0.62
+    moonTime = 0
+    moonBlend = 0
+    moonFacing = -Math.sign(danceSide) * (Math.PI / 2)
+    danceSectionEnd = DANCE_MOVES.moonwalk.length
     danceSpin = 0
-    danceTempo = 0.95
+    danceTempo = DANCE_MOVES.moonwalk.speed
     rig.position.x = 0
     rig.rotation.z = 0
     fadeTo('Dance')
