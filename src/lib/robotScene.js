@@ -209,6 +209,40 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
   const MOON_AXIS = new Vector3(1, 0, 0) // every leg bone bends around its own local X
   const moonTarget = new Quaternion()
   const moonOffset = new Quaternion()
+  const _relQ = new Quaternion()
+  const _pitchQ = new Quaternion()
+
+  // The feet are rigid meshes hung off the armature root, so they never followed
+  // the legs. Hang them on the shins and remember their rest angle.
+  const footBones = {}
+  model.traverse((obj) => {
+    if (!obj.isBone || footBones[obj.name]) return
+    if (obj.name === 'Foot.L' || obj.name === 'Foot.R') footBones[obj.name] = obj
+  })
+  model.updateMatrixWorld(true)
+  const footRest = {}
+  const footRestPos = {}
+  const footPivot = {} // shoe centre in shin space: the tilt pivots there, so it never pulls off the leg
+  for (const side of ['L', 'R']) {
+    const key = `Foot.${side}`
+    const foot = footBones[key]
+    const shin = legBones[`LowerLeg.${side}`]
+    if (!foot || !shin) continue
+    shin.attach(foot)
+    footRest[key] = foot.quaternion.clone()
+    footRestPos[key] = foot.position.clone()
+    // Pivot the tilt on the ankle (top of the shoe) so the shoe stays on the leg.
+    const shoe = foot.children.find((child) => child.isMesh)
+    if (shoe) {
+      const box = new Box3().setFromObject(shoe)
+      const ankle = box.getCenter(new Vector3())
+      ankle.y = box.max.y
+      footPivot[key] = shin.worldToLocal(ankle)
+    } else {
+      footPivot[key] = footRestPos[key].clone()
+    }
+  }
+  const footLift = { L: 0, R: 0 } // moonwalk heel lift per side
 
   // --- Animation ---
   const mixer = new AnimationMixer(model)
@@ -395,6 +429,8 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
       frame.posed = true
     }
 
+    applyFeet()
+
     renderer.render(scene, camera)
   }
 
@@ -423,6 +459,8 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     const turn = q * Math.PI * 2
     const hip = 0.3 * Math.cos(turn)
     const knee = 0.08 + 0.55 * Math.max(0, Math.sin(turn))
+    // Heel up on the ball of the foot while the leg swings through.
+    footLift[upperName.endsWith('.L') ? 'L' : 'R'] = moonBlend * 0.55 * Math.max(0, Math.sin(turn))
     const upper = legBones[upperName]
     const lower = legBones[lowerName]
     if (upper) {
@@ -432,6 +470,28 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     if (lower) {
       moonTarget.copy(legRest[lowerName]).multiply(moonOffset.setFromAxisAngle(MOON_AXIS, knee))
       lower.quaternion.slerp(moonTarget, moonBlend)
+    }
+  }
+
+  /**
+   * Ankle work: cancel the leg's pitch so the sole stays flat on the floor, then
+   * roll the heel up by the current lift. Also keeps the feet tracking the legs.
+   */
+  function applyFeet() {
+    for (const side of ['L', 'R']) {
+      const foot = footBones[`Foot.${side}`]
+      const thigh = legBones[`UpperLeg.${side}`]
+      const shin = legBones[`LowerLeg.${side}`]
+      if (!foot || !thigh || !shin) continue
+      _relQ.copy(legRest[`UpperLeg.${side}`]).invert().multiply(thigh.quaternion)
+      const thighPitch = 2 * Math.atan2(_relQ.x, _relQ.w)
+      _relQ.copy(legRest[`LowerLeg.${side}`]).invert().multiply(shin.quaternion)
+      const shinPitch = 2 * Math.atan2(_relQ.x, _relQ.w)
+      const pitch = -(thighPitch + shinPitch) + footLift[side]
+      const key = `Foot.${side}`
+      _pitchQ.setFromAxisAngle(MOON_AXIS, pitch)
+      foot.quaternion.copy(footRest[key]).premultiply(_pitchQ)
+      foot.position.copy(footRestPos[key]).sub(footPivot[key]).applyQuaternion(_pitchQ).add(footPivot[key])
     }
   }
 
@@ -453,6 +513,9 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
       const cycle = (moonTime / 1.15) % 1
       poseMoonLeg('UpperLeg.L', 'LowerLeg.L', cycle)
       poseMoonLeg('UpperLeg.R', 'LowerLeg.R', (cycle + 0.5) % 1)
+    } else {
+      footLift.L = 0
+      footLift.R = 0
     }
 
     if (!disco) return
