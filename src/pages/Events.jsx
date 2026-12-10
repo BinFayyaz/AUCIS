@@ -1,22 +1,37 @@
+import { Link } from 'react-router-dom'
 import PageHeader from '../components/PageHeader.jsx'
 import Reveal from '../components/Reveal.jsx'
 import EventCard from '../components/EventCard.jsx'
 import Icon from '../components/Icon.jsx'
-import { pastEvents, upcomingEvents } from '../data/site.js'
+import SectionHeading from '../components/SectionHeading.jsx'
+import { pastEvents, site, upcomingEvents } from '../data/site.js'
 
-function EmptyState({ title, text }) {
+function EmptyState({ title, text, cta }) {
   return (
     <Reveal>
-      <div className="surface mt-6 grid gap-5 p-8 sm:grid-cols-[auto_1fr] sm:items-center">
-        <span className="grid h-14 w-14 place-items-center rounded-full border border-cream/10 bg-white/[0.03]">
-          <Icon name="calendar" size={22} className="text-sand/70" />
+      <div className="card-soft mt-10 flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:p-8">
+        <span className="icon-chip h-12 w-12 bg-card">
+          <Icon name="calendar" size={21} />
         </span>
-        <div>
-          <h3 className="text-xl">{title}</h3>
-          <p className="mt-2 text-sm leading-relaxed text-cream/50">{text}</p>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-[1.25rem]">{title}</h3>
+          <p className="mt-1.5 text-[0.92rem] leading-relaxed text-body">{text}</p>
         </div>
+        {cta}
       </div>
     </Reveal>
+  )
+}
+
+function EventGrid({ events, past }) {
+  return (
+    <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {events.map((event, i) => (
+        <Reveal key={event.title} delay={(i % 3) * 70}>
+          <EventCard event={event} past={past} />
+        </Reveal>
+      ))}
+    </div>
   )
 }
 
@@ -30,58 +45,48 @@ export default function Events() {
         intro="Workshops, competitions, tech talks and showcases. Everything the society runs lives here."
       />
 
-      <section className="container-page py-16">
+      <section className="section container-page">
         <Reveal>
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 className="text-2xl sm:text-3xl">Upcoming</h2>
-            <span className="text-[11px] uppercase tracking-[0.24em] text-cream/35">
-              {upcomingEvents.length} scheduled
-            </span>
-          </div>
-          <div className="rule mt-5" />
+          <SectionHeading index={1} eyebrow="Events programme" title="Upcoming." side
+            description={`${upcomingEvents.length} scheduled events and activities.`} />
         </Reveal>
-
         {upcomingEvents.length === 0 ? (
           <EmptyState
             title="Nothing scheduled yet"
-            text="The first AUCIS event is still being planned. Announcements will be posted here as soon as dates are confirmed."
+            text="Announcements will be posted here as soon as dates are confirmed. Join the WhatsApp community to hear first."
+            cta={
+              <a href={site.whatsapp} target="_blank" rel="noopener noreferrer" className="btn-outline shrink-0">
+                <Icon name="whatsapp" size={16} />
+                Get updates
+              </a>
+            }
           />
         ) : (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {upcomingEvents.map((event, i) => (
-              <Reveal key={event.title} delay={i * 70}>
-                <EventCard event={event} />
-              </Reveal>
-            ))}
-          </div>
+          <EventGrid events={upcomingEvents} />
         )}
       </section>
 
-      <section className="container-page pb-24">
-        <Reveal>
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 className="text-2xl sm:text-3xl">Past events</h2>
-            <span className="text-[11px] uppercase tracking-[0.24em] text-cream/35">
-              {pastEvents.length} archived
-            </span>
-          </div>
-          <div className="rule mt-5" />
-        </Reveal>
-
-        {pastEvents.length === 0 ? (
-          <EmptyState
-            title="No past events yet"
-            text="Once the society has held its first event, the record will appear here — posters, dates, venues and all."
-          />
-        ) : (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {pastEvents.map((event, i) => (
-              <Reveal key={event.title} delay={i * 70}>
-                <EventCard event={event} past />
-              </Reveal>
-            ))}
-          </div>
-        )}
+      <section className="section border-t border-line bg-soft">
+        <div className="container-page">
+          <Reveal>
+            <SectionHeading index={2} eyebrow="From the archive" title="Past events." side
+              description={`${pastEvents.length} events, workshops, and showcases in our archive.`} />
+          </Reveal>
+          {pastEvents.length === 0 ? (
+            <EmptyState
+              title="No past events yet"
+              text="Once the society has held its first event, the record will appear here — posters, dates, venues and all."
+              cta={
+                <Link to="/join" className="btn-primary shrink-0">
+                  Join AUCIS
+                  <Icon name="arrowUpRight" size={16} />
+                </Link>
+              }
+            />
+          ) : (
+            <EventGrid events={pastEvents} past />
+          )}
+        </div>
       </section>
     </>
   )

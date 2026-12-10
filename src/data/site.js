@@ -7,11 +7,17 @@
 
 export const site = {
   name: 'AUCIS',
-  campus: 'Air University · Kamra Campus',
+  fullName: 'Air University Computing and Innovation Society',
+  campus: 'Air University · Kamra',
+  campusLong: 'Aerospace and Aviation Campus, Kamra',
   tagline: 'Learn. Lead. Innovate.',
+  whatsapp: 'https://chat.whatsapp.com/BqMl9GDl6yo4fnAMBbz559',
+  // Applications are filled in on the recruitment website.
+  recruitmentUrl: 'https://aucis-recruitment.vercel.app/',
   intro:
     'AUCIS is the student computing and innovation society of Air University, Kamra Campus — a home for builders, problem solvers and the endlessly curious.',
   email: 'aucisauk@gmail.com',
+  emailHref: 'https://mail.google.com/mail/?view=cm&to=aucisauk@gmail.com',
   location: {
     line1: 'Air University, Kamra Campus',
     line2: 'Attock, Punjab, Pakistan',
@@ -19,7 +25,8 @@ export const site = {
   socials: [
      {
       label: 'Instagram',
-      href: 'https://instagram.com//aucis.au/',
+      handle: '@aucis.au',
+      href: 'https://www.instagram.com/aucis.au/',
       icon: 'instagram',
     },
   ],
@@ -142,6 +149,20 @@ export const groups = [
   'Dept. Ambassadors',
   'Digital Marketing Liaison',
   'Marketing',
+]
+
+/** Suggestions shown in the Department box of the join form (free text is allowed). */
+export const departments = [
+  'Computer Science',
+  'Software Engineering',
+  'Artificial Intelligence',
+  'Cyber Security',
+  'Data Science',
+  'Electrical Engineering',
+  'Mechanical Engineering',
+  'Aerospace Engineering',
+  'Avionics Engineering',
+  'Business Administration',
 ]
 
 export const interests = [

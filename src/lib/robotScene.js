@@ -1,0 +1,340 @@
+/**
+ * The AUCIS robot mascot (three.js, no React).
+ *
+ * - Recoloured to the AUCIS palette.
+ * - Idle loop + short professional gestures (wave, thumbs-up, nod),
+ *   always blended with smooth cross-fades.
+ * - Head and body turn gently towards the pointer.
+ * - Only renders while it is on screen and the tab is visible.
+ *
+ * This file pulls in three.js, so it is loaded with a dynamic import()
+ * after the page has painted.
+ */
+import {
+  ACESFilmicToneMapping,
+  AnimationMixer,
+  Box3,
+  CanvasTexture,
+  Clock,
+  Color,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  LoopOnce,
+  LoopRepeat,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  SRGBColorSpace,
+  Vector3,
+  WebGLRenderer,
+} from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+
+const PALETTE = {
+  Main: { color: '#f4f7fc', roughness: 0.34, metalness: 0.04 }, // white ceramic shell
+  Grey: { color: '#0755be', roughness: 0.3, metalness: 0.2 }, // AUCIS blue bands & joints
+  Black: { color: '#13233a', roughness: 0.22, metalness: 0.3 }, // navy eyes / details
+}
+
+const FADE = 0.4 // seconds for every cross-fade
+const BASE_YAW = -0.32 // turned a little towards the page text
+const GESTURES = ['Wave', 'ThumbsUp', 'Yes']
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+// Frame-rate independent smoothing.
+const damp = (current, target, lambda, dt) => current + (target - current) * (1 - Math.exp(-lambda * dt))
+
+function contactShadow() {
+  const size = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+  g.addColorStop(0, 'rgba(10, 30, 70, 0.32)')
+  g.addColorStop(0.55, 'rgba(10, 30, 70, 0.12)')
+  g.addColorStop(1, 'rgba(10, 30, 70, 0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, size, size)
+  const tex = new CanvasTexture(canvas)
+  tex.colorSpace = SRGBColorSpace
+  const mesh = new Mesh(
+    new PlaneGeometry(1, 1),
+    new MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+  )
+  mesh.rotation.x = -Math.PI / 2
+  return mesh
+}
+
+export async function createRobotScene(container, { url, onGesture, reducedMotion = false } = {}) {
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75))
+  renderer.outputColorSpace = SRGBColorSpace
+  renderer.toneMapping = ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.05
+  renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:pan-y;'
+  container.appendChild(renderer.domElement)
+
+  const scene = new Scene()
+  const camera = new PerspectiveCamera(28, 1, 0.1, 100)
+
+  scene.add(new HemisphereLight(0xffffff, 0xc9d6ea, 2.1))
+  const key = new DirectionalLight(0xffffff, 2.6)
+  key.position.set(4, 8, 6)
+  scene.add(key)
+  const rim = new DirectionalLight(new Color('#7cbaff'), 1.6)
+  rim.position.set(-5, 4, -5)
+  scene.add(rim)
+
+  const gltf = await new GLTFLoader().loadAsync(url)
+  const model = gltf.scene
+
+  // Recolour + collect the head mesh for facial expressions.
+  let face = null
+  model.traverse((obj) => {
+    if (!obj.isMesh) return
+    obj.frustumCulled = false
+    const spec = PALETTE[obj.material?.name]
+    if (spec) {
+      const m = obj.material.clone()
+      m.color.set(spec.color)
+      m.roughness = spec.roughness
+      m.metalness = spec.metalness
+      obj.material = m
+    }
+    if (obj.morphTargetDictionary?.Surprised !== undefined) face = obj
+  })
+
+  // Stand the model on the floor, centred.
+  const box = new Box3().setFromObject(model)
+  const size = box.getSize(new Vector3())
+  const center = box.getCenter(new Vector3())
+  model.position.set(-center.x, -box.min.y, -center.z)
+  const height = size.y
+
+  const rig = new Group() // turns as a whole towards the pointer
+  rig.rotation.y = BASE_YAW
+  rig.add(model)
+  scene.add(rig)
+
+  const shadow = contactShadow()
+  shadow.scale.setScalar(height * 0.9)
+  shadow.position.y = 0.01
+  scene.add(shadow)
+
+  let head = null
+  let torso = null
+  model.traverse((obj) => {
+    if (!obj.isBone) return
+    if (obj.name === 'Head') head = obj
+    if (obj.name === 'Torso') torso = obj
+  })
+
+  // --- Animation ---
+  const mixer = new AnimationMixer(model)
+  const actions = {}
+  for (const clip of gltf.animations) {
+    const action = mixer.clipAction(clip)
+    if (clip.name === 'Idle') {
+      action.setLoop(LoopRepeat, Infinity)
+    } else {
+      action.setLoop(LoopOnce, 1)
+      action.clampWhenFinished = true
+    }
+    actions[clip.name] = action
+  }
+  let active = actions.Idle
+  active?.play()
+
+  const fadeTo = (name) => {
+    const next = actions[name]
+    if (!next || next === active) return
+    const prev = active
+    active = next
+    prev?.fadeOut(FADE)
+    next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(FADE).play()
+  }
+
+  let busy = false
+  let expression = 0
+  let expressionTarget = 0
+  let nextAutoAt = 0
+  let elapsed = 0
+
+  mixer.addEventListener('finished', (e) => {
+    if (e.action === actions.Idle) return
+    busy = false
+    expressionTarget = 0
+    fadeTo('Idle')
+    nextAutoAt = elapsed + 7 + Math.random() * 4
+  })
+
+  /** Play a gesture. Ignored while another gesture is still running unless forced. */
+  const gesture = (name, { force = false, message } = {}) => {
+    if (!actions[name] || (busy && !force)) return false
+    busy = true
+    expressionTarget = name === 'Jump' ? 0.7 : 0
+    fadeTo(name)
+    onGesture?.(name, message)
+    requestRender()
+    return true
+  }
+
+  // --- Pointer follow ---
+  let lookX = 0
+  let lookY = 0
+  let targetX = 0
+  let targetY = 0
+  let lastPointerAt = -10
+  const applied = { headX: 0, headY: 0, torsoY: 0 }
+  let glanceAt = 3
+
+  const onPointerMove = (e) => {
+    if (reducedMotion) return
+    const r = container.getBoundingClientRect()
+    const cx = r.left + r.width / 2
+    const cy = r.top + r.height * 0.3
+    targetX = clamp((e.clientX - cx) / (window.innerWidth * 0.5), -1, 1)
+    targetY = clamp((e.clientY - cy) / (window.innerHeight * 0.5), -1, 1)
+    lastPointerAt = elapsed
+  }
+  window.addEventListener('pointermove', onPointerMove, { passive: true })
+
+  // --- Size ---
+  const fit = () => {
+    const w = container.clientWidth || 1
+    const h = container.clientHeight || 1
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    const halfFov = (camera.fov * Math.PI) / 360
+    // Leave head-room for raised arms; widen the shot on narrow boxes.
+    const byHeight = (height * 0.7) / Math.tan(halfFov)
+    const byWidth = (height * 0.8) / (Math.tan(halfFov) * camera.aspect)
+    const dist = Math.max(byHeight, byWidth)
+    camera.position.set(0, height * 0.6, dist)
+    camera.lookAt(0, height * 0.5, 0)
+    camera.updateProjectionMatrix()
+    requestRender()
+  }
+  const ro = new ResizeObserver(fit)
+  ro.observe(container)
+
+  // --- Render loop (runs only while visible) ---
+  const clock = new Clock(false)
+  let running = false
+  let wanted = false
+  let renderQueued = false
+
+  function frame() {
+    const dt = Math.min(clock.getDelta(), 0.05)
+    elapsed += dt
+
+    if (!reducedMotion) {
+      // Undo last frame's look offsets first, so they never pile up on bones
+      // that the current clip does not key.
+      if (head) {
+        head.rotation.x -= applied.headX
+        head.rotation.y -= applied.headY
+      }
+      if (torso) torso.rotation.y -= applied.torsoY
+      mixer.update(dt)
+
+      // When the pointer has been still for a while, glance around now and then.
+      if (elapsed - lastPointerAt > 4) {
+        if (elapsed > glanceAt) {
+          targetX = (Math.random() - 0.5) * 0.8
+          targetY = (Math.random() - 0.6) * 0.3
+          glanceAt = elapsed + 2.5 + Math.random() * 3
+        }
+      }
+
+      const follow = busy ? 0.35 : 1
+      lookX = damp(lookX, targetX * follow, 4, dt)
+      lookY = damp(lookY, targetY * follow, 4, dt)
+      rig.rotation.y = BASE_YAW + lookX * 0.35
+      applied.torsoY = lookX * 0.18
+      applied.headY = lookX * 0.55
+      applied.headX = lookY * 0.28
+      if (torso) torso.rotation.y += applied.torsoY
+      if (head) {
+        head.rotation.y += applied.headY
+        head.rotation.x += applied.headX
+      }
+
+      expression = damp(expression, expressionTarget, 6, dt)
+      if (face) face.morphTargetInfluences[face.morphTargetDictionary.Surprised] = expression
+
+      if (!busy && nextAutoAt && elapsed > nextAutoAt) {
+        gesture(GESTURES[Math.floor(Math.random() * GESTURES.length)])
+      }
+    } else if (!frame.posed) {
+      mixer.update(0.8) // one calm idle pose
+      frame.posed = true
+    }
+
+    renderer.render(scene, camera)
+  }
+
+  function start() {
+    if (running || reducedMotion) return
+    running = true
+    clock.start()
+    renderer.setAnimationLoop(frame)
+  }
+
+  function stop() {
+    if (!running) return
+    running = false
+    clock.stop()
+    renderer.setAnimationLoop(null)
+  }
+
+  function requestRender() {
+    if (running || renderQueued) return
+    renderQueued = true
+    requestAnimationFrame(() => {
+      renderQueued = false
+      if (!running) frame()
+    })
+  }
+
+  const sync = () => (wanted && !document.hidden ? start() : stop())
+  document.addEventListener('visibilitychange', sync)
+
+  fit()
+  frame()
+
+  return {
+    gesture,
+    /** Call with true when the robot is on screen, false when it is not. */
+    setActive(on) {
+      wanted = on
+      sync()
+    },
+    /** Opening wave, a moment after the robot first appears. */
+    greet(message) {
+      nextAutoAt = elapsed + 9
+      if (reducedMotion) return
+      setTimeout(() => gesture('Wave', { force: true, message }), 350)
+    },
+    dispose() {
+      stop()
+      ro.disconnect()
+      window.removeEventListener('pointermove', onPointerMove)
+      document.removeEventListener('visibilitychange', sync)
+      mixer.stopAllAction()
+      scene.traverse((obj) => {
+        obj.geometry?.dispose()
+        const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : []
+        mats.forEach((m) => {
+          m.map?.dispose()
+          m.dispose()
+        })
+      })
+      renderer.dispose()
+      renderer.domElement.remove()
+    },
+  }
+}

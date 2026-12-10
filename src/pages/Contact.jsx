@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import PageHeader from '../components/PageHeader.jsx'
 import Reveal from '../components/Reveal.jsx'
 import Icon from '../components/Icon.jsx'
@@ -7,19 +7,37 @@ import { site } from '../data/site.js'
 
 const initialForm = { name: '', email: '', subject: '', message: '' }
 
-const CONTACT_EMAIL = site.email || 'aucisauk@gmail.com'
-const CONTACT_SOCIALS =
-  site.socials && site.socials.length > 0
-    ? site.socials
-    : [
-        {
-          label: 'Instagram',
-          handle: '@aucis.au',
-          href: 'https://www.instagram.com/aucis.au?xtok=MWtsMGdrbTNqdnVhaA==',
-        },
-      ]
+const channels = [
+  {
+    icon: 'mail',
+    title: 'Email',
+    value: site.email,
+    href: site.emailHref,
+    external: true,
+  },
+  {
+    icon: 'instagram',
+    title: 'Instagram',
+    value: '@aucis.au',
+    href: site.socials.find((s) => s.label === 'Instagram')?.href || 'https://www.instagram.com/aucis.au/',
+    external: true,
+  },
+  {
+    icon: 'whatsapp',
+    title: 'WhatsApp',
+    value: 'AUCIS WhatsApp Community',
+    href: site.whatsapp,
+    external: true,
+  },
+  {
+    icon: 'pin',
+    title: 'Campus',
+    value: `${site.location.line1}, ${site.location.line2}`,
+  },
+]
 
 export default function Contact() {
+  const uid = useId()
   const [form, setForm] = useState(initialForm)
   const [status, setStatus] = useState('idle')
   const [error, setError] = useState('')
@@ -28,9 +46,9 @@ export default function Contact() {
 
   const onSubmit = async (event) => {
     event.preventDefault()
+    if (status === 'sending') return
     setError('')
     setStatus('sending')
-
     try {
       await postJson('/api/messages', form)
       setStatus('sent')
@@ -42,223 +60,113 @@ export default function Contact() {
   }
 
   return (
-    <div className="contact-page min-h-screen">
-      <div className="contact-divider border-b border-cream/10">
-        <PageHeader
-          eyebrow="AUCIS — Executive Secretariat"
-          title="Connect with"
-          accent="AUCIS."
-          intro="The Air University Computing & Innovation Society (AUCIS) fosters technical excellence, research collaboration, and industry engagement across the campus community."
-        />
-      </div>
+    <>
+      <PageHeader
+        eyebrow="Contact"
+        title="Connect with"
+        accent="AUCIS."
+        intro="For memberships, events, partnerships or general questions, the AUCIS team is here to help."
+      />
 
-      <section className="container-page py-16">
-        <div className="grid gap-10 lg:grid-cols-[0.88fr_1.12fr] lg:items-start">
-          {/* Left Column: Society Overview & Official Channels */}
-          <div className="space-y-5">
-            <Reveal>
-              <div className="contact-card p-6">
-                <span className="contact-pill inline-block rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider">
-                  About the Society
-                </span>
-                <h2 className="contact-heading mt-4 text-xl font-semibold tracking-tight">
-                  Advancing Computing &amp; Innovation
-                </h2>
-                <p className="contact-body mt-2.5 text-sm leading-relaxed">
-                  AUCIS serves as the premier student-led computing body dedicated to software engineering, competitive programming, and emerging technologies. Reach out to our executive council regarding society membership, technical workshops, hackathons, or academic partnerships.
-                </p>
-              </div>
-            </Reveal>
+      <section className="section container-page grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:items-start lg:gap-14">
+        <div className="min-w-0">
+          <Reveal>
+            <span className="eyebrow">01 / Get in touch</span>
+            <h2 className="h-section mt-4">Start a conversation.</h2>
+            <p className="mt-4 max-w-md leading-relaxed text-body">
+              Reach the executive council about membership, technical workshops, hackathons or academic partnerships.
+            </p>
+          </Reveal>
 
-            <Reveal delay={60}>
-              <div className="contact-card contact-card-hover p-6">
-                <div className="flex items-start gap-4">
-                  <span className="contact-icon-badge grid h-11 w-11 shrink-0 place-items-center rounded-xl">
-                    <Icon name="mail" size={18} />
-                  </span>
-                  <div>
-                    <h3 className="contact-heading text-base font-semibold">
-                      Official Correspondence
-                    </h3>
-                    <a
-                      href={`mailto:${CONTACT_EMAIL}`}
-                      className="contact-meta mt-1 inline-block text-sm font-medium underline underline-offset-4 transition"
-                    >
-                      {CONTACT_EMAIL}
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </Reveal>
-
-            <Reveal delay={120}>
-              <div className="contact-card contact-card-hover p-6">
-                <div className="flex items-start gap-4">
-                  <span className="contact-icon-badge grid h-11 w-11 shrink-0 place-items-center rounded-xl">
-                    <Icon name="pin" size={18} />
-                  </span>
-                  <div>
-                    <h3 className="contact-heading text-base font-semibold">
-                      Campus Headquarters
-                    </h3>
-                    <p className="contact-body mt-1 text-sm leading-relaxed">
-                      {site.location.line1}
-                      <br />
-                      {site.location.line2}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Reveal>
-
-            <Reveal delay={180}>
-              <div className="contact-card contact-card-hover p-6">
-                <div className="flex items-start gap-4">
-                  <span className="contact-icon-badge grid h-11 w-11 shrink-0 place-items-center rounded-xl">
-                    <Icon name="instagram" size={18} />
-                  </span>
-                  <div>
-                    <h3 className="contact-heading text-base font-semibold">
-                      Digital Channels
-                    </h3>
-                    <ul className="mt-2.5 flex flex-wrap gap-2">
-                      {CONTACT_SOCIALS.map((social) => (
-                        <li key={social.label} className="flex flex-wrap items-center gap-2.5">
-                          <span className="contact-meta text-sm font-medium">
-                            {social.handle || '@aucis.au'}
-                          </span>
-                          <a
-                            href={social.href}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="contact-social-link"
-                          >
-                            Open {social.label}
-                            <Icon name="arrowUpRight" size={13} />
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </Reveal>
-          </div>
-
-          {/* Right Column: Formal Inquiry Form */}
-          <Reveal delay={100}>
-            {status === 'sent' ? (
-              <div className="contact-card p-8 sm:p-10">
-                <span className="contact-icon-badge grid h-12 w-12 place-items-center rounded-full">
-                  <Icon name="check" size={20} />
-                </span>
-                <p className="contact-meta mt-5 text-xs font-semibold uppercase tracking-widest">
-                  Dispatch Confirmed
-                </p>
-                <h3 className="contact-heading mt-1 text-2xl font-semibold">
-                  Your inquiry has been logged.
-                </h3>
-                <p className="contact-body mt-3 text-sm leading-relaxed">
-                  Thank you for contacting the Air University Computing &amp; Innovation Society. A representative from our executive body will review your message and respond to your provided email address.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setStatus('idle')}
-                  className="btn-ghost mt-7"
-                >
-                  Submit another inquiry
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={onSubmit} className="contact-card p-7 sm:p-9">
-                <div className="contact-divider border-b border-cream/10 pb-5">
-                  <span className="contact-meta text-xs font-semibold uppercase tracking-widest">
-                    Direct Desk
-                  </span>
-                  <h2 className="contact-heading mt-1 text-2xl font-semibold">
-                    Send an Official Message
-                  </h2>
-                  <p className="contact-body mt-1.5 text-sm">
-                    Complete the form below to route your inquiry directly to the AUCIS Executive Committee.
-                  </p>
-                </div>
-
-                <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                  <div>
-                    <label className="contact-label label" htmlFor="c-name">
-                      Full Name
-                    </label>
-                    <input
-                      id="c-name"
-                      className="contact-field"
-                      placeholder="e.g. Ayesha Khan"
-                      value={form.name}
-                      onChange={(e) => update('name', e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="contact-label label" htmlFor="c-email">
-                      Email Address
-                    </label>
-                    <input
-                      id="c-email"
-                      type="email"
-                      className="contact-field"
-                      placeholder="name@students.au.edu.pk"
-                      value={form.email}
-                      onChange={(e) => update('email', e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-5">
-                  <label className="contact-label label" htmlFor="c-subject">
-                    Subject / Department
-                  </label>
-                  <input
-                    id="c-subject"
-                    className="contact-field"
-                    value={form.subject}
-                    onChange={(e) => update('subject', e.target.value)}
-                    placeholder="Membership, Event Collaboration, Technical Query..."
-                  />
-                </div>
-
-                <div className="mt-5">
-                  <label className="contact-label label" htmlFor="c-message">
-                    Detailed Message
-                  </label>
-                  <textarea
-                    id="c-message"
-                    className="contact-field min-h-[155px] resize-y"
-                    placeholder="Provide context regarding your inquiry or proposal..."
-                    value={form.message}
-                    onChange={(e) => update('message', e.target.value)}
-                    required
-                  />
-                </div>
-
-                {error && (
-                  <div className="contact-card mt-4 px-4 py-3 text-sm font-medium text-sand">
-                    {error}
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={status === 'sending'}
-                  className="contact-submit mt-7 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {status === 'sending' ? 'Transmitting Message…' : 'Message to AUCIS'}
-                  {status !== 'sending' && <Icon name="arrowRight" size={16} />}
-                </button>
-              </form>
-            )}
+          <Reveal delay={80}>
+            <ul className="cell-grid mt-8">
+              {channels.map((c) => {
+                const inner = (
+                  <>
+                    <span className="icon-chip"><Icon name={c.icon} size={18} /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[0.75rem] font-semibold uppercase tracking-[0.1em] text-muted">{c.title}</span>
+                      <span className="mt-0.5 block break-words font-medium text-ink">{c.value}</span>
+                    </span>
+                    {c.href && <Icon name="arrowUpRight" size={16} className="text-muted" />}
+                  </>
+                )
+                return (
+                  <li key={c.title}>
+                    {c.href ? (
+                      <a
+                        href={c.href}
+                        {...(c.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                        className="flex items-center gap-4 p-4 transition hover:bg-soft sm:p-5"
+                      >
+                        {inner}
+                      </a>
+                    ) : (
+                      <div className="flex items-center gap-4 p-4 sm:p-5">{inner}</div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
           </Reveal>
         </div>
+
+        <Reveal delay={100} className="min-w-0">
+          {status === 'sent' ? (
+            <div className="card p-6 sm:p-10" role="status">
+              <span className="icon-chip h-12 w-12"><Icon name="check" size={22} /></span>
+              <h3 className="mt-6 text-[1.6rem]">Message sent.</h3>
+              <p className="mt-3 leading-relaxed text-body">
+                Thank you for contacting AUCIS. A member of the executive body will reply to your email.
+              </p>
+              <button type="button" onClick={() => setStatus('idle')} className="btn-outline mt-7">
+                Send another message
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={onSubmit} className="card p-5 sm:p-8">
+              <h3 className="text-[1.5rem]">Send a message</h3>
+              <p className="mt-1.5 text-[0.92rem] text-body">Your message goes straight to the AUCIS executive committee.</p>
+
+              <div className="mt-7 grid gap-5 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <label className="label" htmlFor={`${uid}-name`}>Full name</label>
+                  <input id={`${uid}-name`} className="field" autoComplete="name" placeholder="e.g. Ayesha Khan"
+                    value={form.name} onChange={(e) => update('name', e.target.value)} required />
+                </div>
+                <div className="min-w-0">
+                  <label className="label" htmlFor={`${uid}-email`}>Email</label>
+                  <input id={`${uid}-email`} type="email" inputMode="email" autoComplete="email" className="field" placeholder="name@students.au.edu.pk"
+                    value={form.email} onChange={(e) => update('email', e.target.value)} required />
+                </div>
+              </div>
+
+              <div className="mt-5">
+                <label className="label" htmlFor={`${uid}-subject`}>Subject</label>
+                <input id={`${uid}-subject`} className="field" placeholder="Membership, event collaboration, technical query…"
+                  value={form.subject} onChange={(e) => update('subject', e.target.value)} />
+              </div>
+
+              <div className="mt-5">
+                <label className="label" htmlFor={`${uid}-message`}>Message</label>
+                <textarea id={`${uid}-message`} className="field min-h-[9rem] resize-y" placeholder="How can we help?"
+                  value={form.message} onChange={(e) => update('message', e.target.value)} required />
+              </div>
+
+              {error && (
+                <p className="mt-5 rounded-md border border-[#d64545]/40 bg-[#d64545]/10 px-4 py-3 text-[0.9rem] text-ink" role="alert">
+                  {error}
+                </p>
+              )}
+
+              <button type="submit" disabled={status === 'sending'} className="btn-primary mt-7 w-full sm:w-auto">
+                {status === 'sending' ? 'Sending…' : 'Send message'}
+                {status !== 'sending' && <Icon name="arrowRight" size={16} />}
+              </button>
+            </form>
+          )}
+        </Reveal>
       </section>
-    </div>
+    </>
   )
 }

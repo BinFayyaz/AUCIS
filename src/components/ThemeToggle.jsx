@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import Icon from './Icon.jsx'
 
@@ -6,21 +5,21 @@ const STORAGE_KEY = 'aucis-theme'
 
 function readTheme() {
   try {
-    const savedTheme = localStorage.getItem(STORAGE_KEY)
-
-    return savedTheme === 'dark' ? 'dark' : 'light'
+    return localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light'
   } catch {
     return 'light'
   }
 }
 
 /** Sun/moon switch in the header. The choice is remembered between visits. */
-export default function ThemeToggle() {
+export default function ThemeToggle({ className = '' }) {
   const [theme, setTheme] = useState(readTheme)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#0a121f' : '#0755be')
     try {
       localStorage.setItem(STORAGE_KEY, theme)
     } catch {
@@ -36,9 +35,9 @@ export default function ThemeToggle() {
       onClick={() => setTheme(next)}
       aria-label={`Switch to ${next} theme`}
       title={`Switch to ${next} theme`}
-      className="grid h-10 w-10 place-items-center rounded-full border border-cream/15 text-cream/70 transition duration-300 hover:border-sand/40 hover:text-cream"
+      className={`grid h-11 w-11 place-items-center rounded-md text-ink transition hover:bg-soft ${className}`}
     >
-      <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17} />
+      <Icon name={theme === 'dark' ? 'moon' : 'sun'} size={19} />
     </button>
   )
 }

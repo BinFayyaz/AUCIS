@@ -2,30 +2,51 @@
 
 Website for **AUCIS**, the student computing and innovation society of Air University, Kamra Campus.
 
-Dark, animated theme: a hovering mech-robot emblem, drifting colour fields, and scroll-reveal sections.
-Palette: `#0D1B2A` · `#1B263B` · `#415A77` · `#778D7A` · `#D4C4A8` · `#F4F1DE`.
+Clean light design (with a dark mode switch) based on the AUCIS recruitment site:
+white pages, AUCIS blue `#0755BE`, Manrope headings and DM Sans text.
 
 ## Pages
 
-| Route      | Content                                                                   |
-| ---------- | ------------------------------------------------------------------------- |
-| `/`        | Hero (logo, tagline, Join), short intro, upcoming-event highlight, links   |
-| `/about`   | Mission, vision, objectives, what AUCIS does, why it exists                |
-| `/team`    | Supervisors, Executive Body, Core Roles                                   |
-| `/events`  | Upcoming and past events (event cards: poster, title, date, venue, text)   |
-| `/join`    | Who can join, benefits, code of conduct, application form                  |
-| `/contact` | Email, socials, campus location, message form                              |
+| Route      | Content                                                                          |
+| ---------- | -------------------------------------------------------------------------------- |
+| `/`        | Hero with 3D robot, stats (counted from team data), what we do, teams, benefits   |
+| `/about`   | Mission, vision, objectives, what AUCIS does, why it exists                       |
+| `/team`    | Patrons, core team, all teams (click a team to see its leads and members)         |
+| `/events`  | Upcoming and past events                                                          |
+| `/contact` | Email, Instagram, WhatsApp, campus, message form                                  |
+| `/join`    | 3-step application form with the robot. `/join?team=Technical` pre-selects a team |
 
 ## Editing content
 
-Everything textual lives in **`src/data/site.js`**: society intro, tagline, team members,
-supervisors, events, benefits, code of conduct and contact details. Placeholders render as
-graceful "coming soon" states until you fill them in.
+- **Text, team cards, events, contact details:** `src/data/site.js`
+  - Events: add `{ title, date, venue, description, poster, registerUrl }` to `upcomingEvents` / `pastEvents`.
+- **Team members:** `src/data/teams.js`. Patrons and core team: top of `src/pages/Team.jsx`.
+- **Photos:** put them in `public/picture/team/<team-id>/<name>.jpg`. Keep each photo small
+  (about 400×400 px, under 100 KB). A missing photo shows initials instead.
 
-- **Team:** add `{ name, role, note, photo }` to `supervisors`, `executiveBody` or `coreRoles`.
-- **Events:** add to `upcomingEvents` / `pastEvents`:
-  `{ title, date, venue, description, poster, registerUrl }`.
-- **Contact:** set `site.email` and add `{ label, href, icon }` entries to `site.socials`.
+## Robot mascot
+
+- Model: `public/models/robot.glb` (RobotExpressive, slimmed to the 6 clips we use: Idle, Wave, ThumbsUp, Yes, Jump, Dance).
+- Code: `src/lib/robotScene.js` (three.js) and `src/components/RobotStage.jsx` (React box + speech bubble).
+- Colours are set in `PALETTE` at the top of `robotScene.js`.
+- It waves hello, makes a calm gesture every 7–11 s, follows the mouse with its head, and reacts when tapped.
+- Any page can make it react: `robotSay('ThumbsUp', 'Nice!')` from `src/lib/robotEvents.js`.
+- three.js loads only after the page has painted, the robot pauses when off screen or in a hidden
+  tab, and people with "reduce motion" turned on get a still pose.
+
+## Speed and zoom notes
+
+- The page shell ships ~210 KB of JavaScript; the robot's three.js code (~150 KB gzipped) loads afterwards.
+- Inner pages load only when opened (code splitting).
+- All sizes use `rem`, breakpoints are in `rem`, and nothing uses a fixed-size box, so zooming
+  the browser moves the page into its tablet/phone layout instead of breaking it.
+- Long-term caching for `/assets` is set in `vercel.json`.
+
+## Tests
+
+```bash
+npm test
+```
 
 ## Running
 

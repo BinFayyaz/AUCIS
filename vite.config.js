@@ -15,10 +15,21 @@ if (previewMode) {
 allowedHosts.push('localhost', '127.0.0.1')
 
 export default defineConfig({
-  // Expose VITE_* and IDLE_* env vars to client code, so Vercel's IDLE_TIMEOUT
-  // (in seconds) is available as import.meta.env.IDLE_TIMEOUT.
   envPrefix: ['VITE_', 'IDLE_'],
   plugins: [react()],
+  build: {
+    target: 'es2019',
+    cssCodeSplit: true,
+    rollupOptions: {
+      output: {
+        // React + router change rarely, so browsers keep them cached
+        // while page code updates.
+        manualChunks: {
+          vendor: ['react', 'react-dom', 'react-router-dom'],
+        },
+      },
+    },
+  },
   server: {
     host: '0.0.0.0',
     port: 3000,

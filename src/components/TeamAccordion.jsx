@@ -1,17 +1,19 @@
-import { useState } from 'react';
-import { teams } from '../data/teams.js';
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import Icon from './Icon.jsx'
+import { teams } from '../data/teams.js'
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-const PHOTO_DIR = '/picture/team'; // = public/picture/team/<team-id>/<name>.jpg
+const PHOTO_DIR = '/picture/team' // = public/picture/team/<team-id>/<name>.jpg
 
 const slugify = (name) =>
   name
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/^-+|-+$/g, '')
 
 const getInitials = (name) =>
   name
@@ -20,144 +22,154 @@ const getInitials = (name) =>
     .slice(0, 2)
     .map((part) => part[0])
     .join('')
-    .toUpperCase();
+    .toUpperCase()
 
-/* Same as the core team cards: a plain <img> inside the circle, with initials fallback if missing */
-export function TeamAvatar({ person, className }) {
-  const [imgError, setImgError] = useState(false);
+/** Round photo. Shows initials if there is no photo or it fails to load. */
+export function TeamAvatar({ person, className = 'h-14 w-14 text-base' }) {
+  const [imgError, setImgError] = useState(false)
 
   return (
-    <div className={className}>
-      {person.image && !imgError ? (
+    <span className={`avatar ${className}`}>
+      <span aria-hidden="true">{getInitials(person.name)}</span>
+      {person.image && !imgError && (
         <img
           src={person.image}
           alt={person.alt || person.name}
           loading="lazy"
+          decoding="async"
+          width="160"
+          height="160"
           onError={() => setImgError(true)}
         />
-      ) : (
-        <span className="avatar-initials" aria-hidden="true">
-          {getInitials(person.name)}
-        </span>
       )}
-    </div>
-  );
+    </span>
+  )
 }
 
-/* Big card: Lead / Co-Lead / Coordinator */
-function LeaderCard({ person }) {
-  const isLead = !/co-lead|coordinator/i.test(person.role);
-
+/** Card for a lead / co-lead / coordinator or a core team member. */
+export function PersonCard({ person, size = 'md' }) {
+  const big = size === 'lg'
   return (
-    <div className={`member-card team-leader-card ${isLead ? 'is-lead' : ''}`}>
-      <TeamAvatar person={person} className="member-image" />
-      <div className="member-info">
-        <h4>{person.name}</h4>
-        <p className="member-role">{person.role}</p>
-        {person.description && <p className="member-description">{person.description}</p>}
+    <article className="card flex h-full gap-4 p-5 sm:p-6">
+      <TeamAvatar person={person} className={big ? 'h-20 w-20 text-xl' : 'h-14 w-14 text-base'} />
+      <div className="min-w-0">
+        <h4 className={big ? 'text-[1.2rem] tracking-[-0.02em]' : 'text-[1.02rem] tracking-[-0.02em]'}>{person.name}</h4>
+        <p className="mt-1 text-[0.75rem] font-semibold uppercase tracking-[0.1em] text-brand">{person.role}</p>
+        {person.description && (
+          <p className="mt-2.5 text-[0.88rem] leading-relaxed text-body">{person.description}</p>
+        )}
       </div>
-    </div>
-  );
+    </article>
+  )
 }
 
-/* Compact card: regular member */
 function MemberChip({ person, role }) {
   return (
-    <div className="team-member-card">
-      <TeamAvatar person={person} className="member-avatar" />
-      <div className="team-member-text">
-        <p className="team-member-name">{person.name}</p>
-        <p className="team-member-role">{role}</p>
+    <div className="flex min-w-0 items-center gap-3 rounded-md border border-line bg-card p-3">
+      <TeamAvatar person={person} className="h-10 w-10 text-[0.75rem]" />
+      <div className="min-w-0">
+        <p className="truncate text-[0.9rem] font-semibold text-ink" title={person.name}>{person.name}</p>
+        <p className="truncate text-[0.75rem] text-muted">{role}</p>
       </div>
     </div>
-  );
+  )
 }
 
 function TeamItem({ team, index, isOpen, onToggle }) {
   // Give everyone a photo path (unless one is set by hand). A name that repeats
   // inside the team gets -2, -3 ... so two people never share one file.
-  const seen = {};
+  const seen = {}
   const withPhoto = (person) => {
-    if (person.image) return person;
-    const base = slugify(person.name);
-    seen[base] = (seen[base] || 0) + 1;
-    const file = seen[base] > 1 ? `${base}-${seen[base]}` : base;
-    return { ...person, image: `${PHOTO_DIR}/${team.id}/${file}.jpg` };
-  };
+    if (person.image) return person
+    const base = slugify(person.name)
+    seen[base] = (seen[base] || 0) + 1
+    const file = seen[base] > 1 ? `${base}-${seen[base]}` : base
+    return { ...person, image: `${PHOTO_DIR}/${team.id}/${file}.jpg` }
+  }
 
-  const leaders = team.leaders.map(withPhoto);
-  const members = team.members
-    .map((m) => (typeof m === 'string' ? { name: m } : m))
-    .map(withPhoto);
+  const leaders = team.leaders.map(withPhoto)
+  const members = team.members.map((m) => (typeof m === 'string' ? { name: m } : m)).map(withPhoto)
   const meta = [
     leaders.length ? plural(leaders.length, 'leader') : null,
     members.length ? plural(members.length, 'member') : null,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(' · ')
 
   return (
-    <div className={`team-item ${isOpen ? 'is-open' : ''}`}>
-      <h3 className="team-heading">
+        <div id={team.id} className={`scroll-mt-[calc(var(--header-h)+1rem)] bg-tint`}>
+      <h3>
         <button
           type="button"
           id={`team-tab-${team.id}`}
-          className="team-toggle"
           aria-expanded={isOpen}
           aria-controls={`team-panel-${team.id}`}
           onClick={onToggle}
+          className="flex w-full items-center gap-4 px-5 py-5 text-left transition hover:bg-brand/10 sm:px-7"
         >
-          <span className="team-index">{String(index + 1).padStart(2, '0')}</span>
-          <span className="team-title">
-            <span className="team-name">{team.name}</span>
-            <span className="team-meta">{meta}</span>
+          <span className="font-mono text-[0.78rem] text-brand">{String(index + 1).padStart(2, '0')}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-[1.1rem] font-bold tracking-[-0.02em] text-ink">{team.name}</span>
+            <span className="mt-0.5 block font-sans text-[0.8rem] font-normal tracking-normal text-muted">{meta}</span>
           </span>
-          <span className="team-chevron" aria-hidden="true" />
+          <Icon
+            name="chevronDown"
+            size={20}
+            className={`text-muted transition-transform ${isOpen ? 'rotate-180' : ''}`}
+          />
         </button>
       </h3>
 
-      <div
-        id={`team-panel-${team.id}`}
-        className="team-panel"
-        role="region"
-        aria-labelledby={`team-tab-${team.id}`}
-      >
-        <div className="team-panel-inner">
-          <div className="team-panel-body">
-            {leaders.length > 0 && (
-              <>
-                <p className="team-subheading">Leadership</p>
-                <div className="team-leaders">
-                  {leaders.map((person, i) => (
-                    <LeaderCard key={`${person.name}-${i}`} person={person} />
-                  ))}
-                </div>
-              </>
-            )}
+      {isOpen && (
+        <div
+          id={`team-panel-${team.id}`}
+          role="region"
+          aria-labelledby={`team-tab-${team.id}`}
+          className="px-5 pb-7 sm:px-7"
+        >
+          {leaders.length > 0 && (
+            <>
+              <p className="eyebrow mb-4">Leadership</p>
+              <div className="grid gap-3 md:grid-cols-2">
+                {leaders.map((person, i) => (
+                  <PersonCard key={`${person.name}-${i}`} person={person} />
+                ))}
+              </div>
+            </>
+          )}
 
-            {members.length > 0 && (
-              <>
-                <p className="team-subheading">Members</p>
-                <div className="team-members">
-                  {members.map((person, i) => (
-                    <MemberChip key={`${person.name}-${i}`} person={person} role={team.memberRole} />
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
+          {members.length > 0 && (
+            <>
+              <p className="eyebrow mb-4 mt-8">Members</p>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-2.5">
+                {members.map((person, i) => (
+                  <MemberChip key={`${person.name}-${i}`} person={person} role={team.memberRole} />
+                ))}
+              </div>
+            </>
+          )}
         </div>
-      </div>
+      )}
     </div>
-  );
+  )
 }
 
-function TeamAccordion() {
+export default function TeamAccordion() {
   // Only one team open at a time. Click the open team again to close it.
-  const [openId, setOpenId] = useState(null);
+  // /team#technical opens that team straight away.
+  const { hash } = useLocation()
+  const fromHash = () => {
+    const id = hash.slice(1)
+    return teams.some((t) => t.id === id) ? id : null
+  }
+  const [openId, setOpenId] = useState(fromHash)
+  useEffect(() => {
+    const id = fromHash()
+    if (id) setOpenId(id)
+  }, [hash]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="team-accordion">
+    <div className="grid gap-4">
       {teams.map((team, i) => (
         <TeamItem
           key={team.id}
@@ -168,7 +180,5 @@ function TeamAccordion() {
         />
       ))}
     </div>
-  );
+  )
 }
-
-export default TeamAccordion;

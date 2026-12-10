@@ -1,7 +1,8 @@
-
+import { Link } from 'react-router-dom'
 import PageHeader from '../components/PageHeader.jsx'
 import Reveal from '../components/Reveal.jsx'
 import Icon from '../components/Icon.jsx'
+import SectionHeading from '../components/SectionHeading.jsx'
 import { objectives, pillars } from '../data/site.js'
 
 const blocks = [
@@ -27,113 +28,83 @@ export default function About() {
         intro="AUCIS exists to make technical skill a normal part of student life at Air University Kamra — not something a few people happen to have."
       />
 
-      {/* Mission / Vision */}
-      <section className="container-page grid gap-4 py-16 md:grid-cols-2">
-        {blocks.map((block, i) => (
-          <Reveal key={block.label} delay={i * 100}>
-            <div className="surface surface-hover h-full p-8">
-              <span className="grid h-11 w-11 place-items-center rounded-full border border-cream/10 bg-white/[0.03] text-sand/80">
-                <Icon name={block.icon} size={18} />
-              </span>
-              <h2 className="mt-6 text-2xl">{block.label}</h2>
-              <p className="mt-3 text-base leading-relaxed text-cream/55">
-                {block.text}
-              </p>
-            </div>
-          </Reveal>
-        ))}
-      </section>
-
-      {/* Objectives */}
-      <section className="relative border-y border-cream/5 bg-navy/25 py-20">
-        <div className="container-page grid gap-12 md:grid-cols-[0.8fr_1.2fr]">
-          <Reveal>
-            <span className="eyebrow">
-              <span className="h-px w-8 bg-sand/50" />
-              Objectives
-            </span>
-            <h2 className="mt-5 text-3xl leading-tight sm:text-4xl">
-              What we set out to <span className="italic text-sand/90">do</span>.
-            </h2>
-          </Reveal>
-
-          <ul className="space-y-1">
-            {objectives.map((objective, i) => (
-              <Reveal key={objective} delay={i * 70}>
-                <li className="flex items-start gap-4 border-b border-cream/8 py-4">
-                  <span className="mt-1 font-display text-sm text-sand/60">
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
-                  <span className="text-base leading-relaxed text-cream/65">
-                    {objective}
-                  </span>
-                </li>
-              </Reveal>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      {/* What AUCIS does */}
-      <section className="container-page py-20">
+      <section className="section container-page">
         <Reveal>
-          <span className="eyebrow">
-            <span className="h-px w-8 bg-sand/50" />
-            What we do
-          </span>
-          <h2 className="mt-5 max-w-2xl text-3xl leading-tight sm:text-4xl">
-            Four things happen every semester.
-          </h2>
+          <SectionHeading index={1} eyebrow="Our foundation" title="A community with purpose." side
+            description="A clear mission and an ambitious vision shape every AUCIS initiative." />
         </Reveal>
-
-        <div className="mt-10 grid gap-4 sm:grid-cols-2">
-          {pillars.map((pillar, i) => (
-            <Reveal key={pillar.title} delay={i * 80}>
-              <article className="surface surface-hover h-full p-8">
-                <span className="grid h-11 w-11 place-items-center rounded-full border border-cream/10 bg-white/[0.03] text-sand/80">
-                  <Icon name={pillar.icon} size={18} />
-                </span>
-
-                <h3 className="mt-6 text-2xl">
-                  {pillar.title}
-                </h3>
-
-                <p className="mt-3 text-base leading-relaxed text-cream/55">
-                  {pillar.text}
-                </p>
-              </article>
+        <div className="mt-10 grid gap-5 md:grid-cols-2">
+          {blocks.map((block, i) => (
+            <Reveal key={block.label} delay={i * 80}>
+              <div className="card h-full p-6 sm:p-8">
+                <span className="icon-chip"><Icon name={block.icon} size={19} /></span>
+                <h3 className="mt-6 text-[1.5rem]">{block.label}</h3>
+                <p className="mt-3 leading-relaxed text-body">{block.text}</p>
+              </div>
             </Reveal>
           ))}
         </div>
       </section>
 
-      {/* Why it exists */}
-      <section className="container-page pb-24">
-        <Reveal>
-          <div className="surface relative overflow-hidden p-8 sm:p-12">
-            <div className="relative grid gap-8 md:grid-cols-[0.9fr_1.1fr]">
-              <div>
-                <span className="eyebrow">
-                  <span className="h-px w-8 bg-sand/50" />
-                  Why it exists
-                </span>
-                <h2 className="mt-5 text-3xl leading-tight sm:text-4xl">
-                  Degrees teach theory. Practice needs a room full of people.
-                </h2>
-              </div>
+      <section className="section border-y border-line bg-soft">
+        <div className="container-page grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
+          <Reveal>
+            <SectionHeading index={2} eyebrow="Our focus"
+              title={<>What we set out <span className="accent">to do.</span></>}
+              description="The principles that turn our purpose into practical work." />
+          </Reveal>
+          <ol className="divide-y divide-line">
+            {objectives.map((objective, i) => (
+              <Reveal as="li" key={objective} delay={i * 50} className="flex gap-5 py-5 first:pt-0">
+                <span className="font-mono text-[0.78rem] text-brand">{String(i + 1).padStart(2, '0')}</span>
+                <span className="leading-relaxed text-ink">{objective}</span>
+              </Reveal>
+            ))}
+          </ol>
+        </div>
+      </section>
 
-              <div className="space-y-4 text-base leading-relaxed text-cream/55">
-                <p>
-                  Students arrive with ambition and leave with a transcript — often without a
-                  single project they can point to. The gap is not talent. It is practice, feedback
-                  and someone to build alongside.
-                </p>
-                <p>
-                  AUCIS is that room. A place where a first-year and a final-year student work on
-                  the same problem, where a failed build is a normal Tuesday, and where the work you
-                  do outside class is taken as seriously as the work inside it.
-                </p>
-              </div>
+      <section className="section container-page">
+        <Reveal>
+          <SectionHeading index={3} eyebrow="What we do" title="Four ways to put ideas into practice." side
+            description="From learning a new skill to sharing a finished project, there is a way to take part." />
+        </Reveal>
+        <Reveal delay={80}>
+          <div className="cell-grid mt-10 sm:grid-cols-2 lg:grid-cols-4">
+            {pillars.map((pillar, i) => (
+              <article key={pillar.title} className="p-6">
+                <div className="flex items-start justify-between">
+                  <span className="icon-chip"><Icon name={pillar.icon} size={19} /></span>
+                  <span className="font-mono text-[0.72rem] text-muted">{String(i + 1).padStart(2, '0')}</span>
+                </div>
+                <h3 className="mt-6 text-[1.2rem] tracking-[-0.02em]">{pillar.title}</h3>
+                <p className="mt-3 text-[0.92rem] leading-relaxed text-body">{pillar.text}</p>
+              </article>
+            ))}
+          </div>
+        </Reveal>
+      </section>
+
+      <section className="container-page pb-20 sm:pb-28">
+        <Reveal>
+          <div className="grid gap-8 rounded-lg bg-brand p-7 text-white sm:p-12 lg:grid-cols-[1fr_1fr] lg:gap-14">
+            <div>
+              <p className="text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-white/80">Why it exists</p>
+              <h2 className="mt-4 text-[clamp(1.7rem,1.3rem+1.6vw,2.4rem)] text-white">
+                Degrees teach theory. Practice needs a room full of people.
+              </h2>
+              <Link to="/join" className="mt-8 inline-flex min-h-[2.875rem] items-center gap-2 rounded-md bg-white px-5 font-semibold text-[#0755be] transition hover:bg-white/90">
+                Join AUCIS
+                <Icon name="arrowUpRight" size={16} />
+              </Link>
+            </div>
+            <div className="space-y-4 leading-relaxed text-white/85">
+              <p>
+                Students arrive with ambition and leave with a transcript — often without a single project they can point to. The gap is not talent. It is practice, feedback and someone to build alongside.
+              </p>
+              <p>
+                AUCIS is that room. A place where a first-year and a final-year student work on the same problem, where a failed build is a normal Tuesday, and where the work you do outside class is taken as seriously as the work inside it.
+              </p>
             </div>
           </div>
         </Reveal>

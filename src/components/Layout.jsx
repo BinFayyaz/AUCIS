@@ -1,222 +1,246 @@
-import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Suspense, useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import Icon from './Icon.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
+import IntroSplash from './IntroSplash.jsx'
 import { nav, site } from '../data/site.js'
 
-function Logo() {
+function Logo({ small = false }) {
   return (
-    <Link to="/" className="group flex items-center gap-3" aria-label="AUCIS home">
+    <Link to="/" className="flex min-w-0 items-center gap-3" aria-label="AUCIS home">
       <img
         src="/aucis-mark.png"
-        alt="AUCIS — Computing & Innovation Society, Air University Kamra"
-        className="h-11 w-11 shrink-0 object-contain opacity-95 transition duration-500 group-hover:opacity-100"
+        alt=""
+        width="44"
+        height="44"
+        decoding="async"
+        data-logo-target
+        className={small ? 'h-9 w-9 shrink-0' : 'h-10 w-10 shrink-0 sm:h-11 sm:w-11'}
+        
       />
-      <span className="leading-none">
-        <span className="block font-heavy text-lg tracking-[0.22em] text-cream">AUCIS</span>
-        <span className="mt-1 block text-[9px] uppercase tracking-[0.28em] text-cream/40">
-          Air University Kamra
+      <span className="min-w-0 leading-none">
+        <span className="block font-display text-[1.45rem] font-extrabold tracking-[-0.02em] text-ink">
+          AUCIS
+        </span>
+        <span className="mt-1 block truncate text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-body">
+          Air University · Kamra
         </span>
       </span>
     </Link>
   )
 }
 
+/** Scroll to the top on a new page, or to #section when the link has one. */
+function useScrollManager(pathname, hash) {
+  useEffect(() => {
+    if (!hash) {
+      window.scrollTo(0, 0)
+      return undefined
+    }
+    // Pages load lazily, so wait a few frames for the section to exist.
+    let tries = 0
+    let frame = 0
+    const find = () => {
+      const el = document.getElementById(hash.slice(1))
+      if (el) el.scrollIntoView({ block: 'start' })
+      else if (tries++ < 30) frame = requestAnimationFrame(find)
+    }
+    find()
+    return () => cancelAnimationFrame(frame)
+  }, [pathname, hash])
+}
+
 export default function Layout() {
-  const { pathname } = useLocation()
-  const navigate = useNavigate()
-  const [scrolled, setScrolled] = useState(false)
+  const { pathname, hash } = useLocation()
   const [open, setOpen] = useState(false)
 
-  const handleJoinClick = () => {
-    setOpen(false)
-    if (pathname === '/') {
-      window.dispatchEvent(new CustomEvent('aucis:join'))
-    } else {
-      navigate('/')
-      setTimeout(() => window.dispatchEvent(new CustomEvent('aucis:join')), 300)
-    }
-  }
+  useScrollManager(pathname, hash)
 
+  // Close the phone menu on navigation and when the screen gets wide.
+  useEffect(() => setOpen(false), [pathname, hash])
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    const mq = window.matchMedia('(min-width: 64rem)')
+    const onChange = () => mq.matches && setOpen(false)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
   }, [])
 
+  // Stop the page scrolling behind the open phone menu.
   useEffect(() => {
-    setOpen(false)
-    window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' })
-  }, [pathname])
+    document.body.style.overflow = open ? 'hidden' : ''
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [open])
+
+  const navClass = ({ isActive }) =>
+    `rounded-md px-3 py-2 text-[0.95rem] font-medium transition ${
+      isActive ? 'text-brand' : 'text-ink hover:text-brand'
+    }`
 
   return (
-    <div className="relative flex min-h-screen flex-col">
-      <header
-        className={`fixed inset-x-0 top-0 z-50 transition duration-500 ${
-          scrolled ? 'border-b border-cream/10 bg-ink/80 backdrop-blur-xl' : 'bg-transparent'
-        }`}
+    <div className="flex min-h-screen flex-col">
+      <IntroSplash />
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:text-white"
       >
-        <div className="container-page flex h-20 items-center justify-between">
+        Skip to content
+      </a>
+
+      <header className="sticky top-0 z-50 border-b border-line bg-page/95 backdrop-blur supports-[backdrop-filter]:bg-page/85">
+        <div className="container-page flex min-h-[var(--header-h)] items-center justify-between gap-4">
           <Logo />
 
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
             {nav.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                className={({ isActive }) =>
-                  `relative rounded-full px-4 py-2 text-[13px] tracking-wide transition duration-300 ${
-                    isActive ? 'text-cream' : 'text-cream/55 hover:text-cream'
-                  }`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    {item.label}
-                    <span
-                      className={`absolute inset-x-4 -bottom-0.5 h-px bg-gradient-to-r from-transparent via-sand to-transparent transition-opacity duration-300 ${
-                        isActive ? 'opacity-100' : 'opacity-0'
-                      }`}
-                    />
-                  </>
-                )}
+              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={navClass}>
+                {item.label}
               </NavLink>
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleJoinClick}
-              className="btn-primary hidden px-5 py-2.5 text-[13px] sm:inline-flex"
-            >
-              Join AUCIS
-              <Icon name="arrowRight" size={15} />
-            </button>
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <ThemeToggle />
+            <Link to="/join" className="btn-primary hidden sm:inline-flex">
+              Join AUCIS
+              <Icon name="arrowUpRight" size={16} />
+            </Link>
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
               aria-label={open ? 'Close menu' : 'Open menu'}
               aria-expanded={open}
-              className="grid h-10 w-10 place-items-center rounded-full border border-cream/15 text-cream/80 md:hidden"
+              aria-controls="mobile-menu"
+              className="grid h-11 w-11 place-items-center rounded-md border border-line text-ink lg:hidden"
             >
-              <Icon name={open ? 'close' : 'menu'} size={18} />
+              <Icon name={open ? 'close' : 'menu'} size={20} />
             </button>
           </div>
         </div>
 
-        <div
-          className={`overflow-hidden border-t border-cream/10 bg-ink/95 backdrop-blur-xl transition-all duration-500 md:hidden ${
-            open ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'
-          }`}
-        >
-          <nav className="container-page flex flex-col py-4">
-            {nav.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                className={({ isActive }) =>
-                  `border-b border-cream/5 py-3 text-sm tracking-wide ${
-                    isActive ? 'text-cream' : 'text-cream/60'
-                  }`
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
-            <button
-              type="button"
-              onClick={handleJoinClick}
-              className="border-b border-cream/5 py-3 text-left text-sm tracking-wide text-cream/60"
-            >
-              Join Us
-            </button>
-          </nav>
-        </div>
+        {open && (
+          <div
+            id="mobile-menu"
+            className="max-h-[calc(100dvh-var(--header-h))] overflow-y-auto border-t border-line bg-page lg:hidden"
+          >
+            <nav aria-label="Mobile" className="container-page flex flex-col py-3">
+              {nav.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === '/'}
+                  className={({ isActive }) =>
+                    `flex min-h-[3rem] items-center justify-between border-b border-line text-base font-medium ${
+                      isActive ? 'text-brand' : 'text-ink'
+                    }`
+                  }
+                >
+                  {item.label}
+                  <Icon name="arrowRight" size={16} className="text-muted" />
+                </NavLink>
+              ))}
+              <Link to="/join" className="btn-primary mt-4 w-full">
+                Join AUCIS
+                <Icon name="arrowUpRight" size={16} />
+              </Link>
+            </nav>
+          </div>
+        )}
       </header>
+        {pathname !== '/contact' && (
+      <div className="border-b border-line bg-tint">
+        <p className="container-page py-2.5 text-center text-[0.85rem] leading-snug text-body">
+          For Queries Email{' '}
+                    <a href={site.emailHref} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">
+            {site.email}
+          </a>{' '}
+          or{' '}
+          <a
+            href={site.whatsapp}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-brand hover:underline"
+          >
+            join our WhatsApp community
+          </a>
+          .
+        </p>
+      </div>)}
 
-      <main className="flex-1 pt-20">
-        <Outlet />
+      <main id="main" className="flex-1">
+        <Suspense fallback={<div className="min-h-[60vh]" aria-busy="true" />}>
+          <Outlet />
+        </Suspense>
       </main>
 
-      <footer className="relative mt-24 border-t border-cream/10 bg-navy/40">
-        <div className="container-page grid gap-12 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
+      <footer className="border-t border-line bg-page">
+        <div className="container-page grid gap-10 py-12 md:grid-cols-[1.3fr_1fr] md:items-start">
           <div>
-            <Logo />
-            <p className="mt-6 max-w-sm text-sm leading-relaxed text-cream/50">
-              {site.intro}
+            <p className="font-display text-[1.75rem] font-extrabold tracking-[-0.03em] text-brand">
+              AUCIS
             </p>
-            <div className="mt-6 flex gap-3">
-              {site.socials.length === 0 ? (
-                <span className="text-xs uppercase tracking-[0.22em] text-cream/30">
-                  Social links coming soon
-                </span>
-              ) : (
-                site.socials.map((social) => (
-                 <a
-  key={social.label}
-  href={social.href}
-  target="_blank"
-  rel="noopener noreferrer"
-  className="inline-flex h-9 items-center gap-2 rounded-full border border-cream/10 px-4 text-sm text-cream/60 transition hover:border-sand/40 hover:text-cream"
-  aria-label="Open AUCIS Instagram"
->
-  <Icon name={social.icon || 'arrowUpRight'} size={16} />
-  <span>Open Instagram</span>
-</a>
-                ))
-              )}
+            <p className="mt-3 text-sm leading-relaxed text-body">
+              {site.fullName}
+              <br />
+              {site.campusLong}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {site.socials.map((social) => (
+                <a
+                  key={social.label}
+                  href={social.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-outline min-h-[2.5rem] px-3.5 py-2 text-sm"
+                >
+                  <Icon name={social.icon || 'arrowUpRight'} size={16} />
+                  {social.label}
+                </a>
+              ))}
+              <a
+                href={site.whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-outline min-h-[2.5rem] px-3.5 py-2 text-sm"
+              >
+                <Icon name="whatsapp" size={16} />
+                WhatsApp
+              </a>
             </div>
           </div>
 
-          <div>
-            <h3 className="text-[11px] uppercase tracking-[0.28em] text-cream/40">Explore</h3>
-            <ul className="mt-5 space-y-3 text-sm">
-              {nav.map((item) => (
-                <li key={item.to}>
-                  <Link to={item.to} className="text-cream/60 transition hover:text-cream">
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-              <li key="join">
-                <button
-                  type="button"
-                  onClick={handleJoinClick}
-                  className="text-cream/60 transition hover:text-cream"
-                >
-                  Join Us
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="text-[11px] uppercase tracking-[0.28em] text-cream/40">Campus</h3>
-            <p className="mt-5 text-sm leading-relaxed text-cream/60">
-              {site.location.line1}
-              <br />
-              {site.location.line2}
-            </p>
-            <p className="mt-3 text-sm text-cream/60">
-              {site.email ? (
-                <a href={`mailto:${site.email}`} className="transition hover:text-cream">
-                  {site.email}
-                </a>
-              ) : (
-                <span className="text-cream/35">Official email coming soon</span>
-              )}
-            </p>
-          </div>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 md:justify-end md:self-center">
+            {nav.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="py-1 text-sm text-ink transition hover:text-brand"
+              >
+                {item.label}
+              </Link>
+            ))}
+            <Link to="/join" className="py-1 text-sm text-ink transition hover:text-brand">
+              Join the society
+            </Link>
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center gap-1.5 py-1 text-sm text-ink transition hover:text-brand"
+            >
+              Back to top
+              <Icon name="arrowUp" size={14} />
+            </button>
+          </nav>
         </div>
 
-        <div className="container-page flex flex-col gap-2 border-t border-cream/10 py-6 text-[11px] uppercase tracking-[0.2em] text-cream/30 sm:flex-row sm:items-center sm:justify-between">
-          <span>© {new Date().getFullYear()} AUCIS · Air University Kamra</span>
-          
+        <div className="container-page">
+          <div className="flex flex-col gap-2 border-t border-line py-5 text-[0.8rem] text-muted sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              © {new Date().getFullYear()} AUCIS · {site.location.line1}
+            </span>
+            <span>Curiosity is a good place to start.</span>
+          </div>
         </div>
       </footer>
     </div>

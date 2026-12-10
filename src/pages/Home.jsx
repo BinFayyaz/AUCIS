@@ -1,345 +1,245 @@
-import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import CountUp from '../components/CountUp.jsx'
-import FlyingRobot from '../components/FlyingRobot.jsx'
 import Icon from '../components/Icon.jsx'
-import JoinFormOverlay from '../components/JoinFormOverlay.jsx'
 import Reveal from '../components/Reveal.jsx'
-import { JOIN_SEQUENCE } from '../lib/joinSequence.js'
-import { pillars, site, upcomingEvents } from '../data/site.js'
+import RobotStage, { robotSay } from '../components/RobotStage.jsx'
+import SectionHeading from '../components/SectionHeading.jsx'
+import { memberBenefits, pillars, site, upcomingEvents } from '../data/site.js'
+import { teams } from '../data/teams.js'
 
-const quickLinks = [
-  {
-    to: '/about',
-    title: 'About AUCIS',
-    text: 'Our mission, vision and the work we do across campus.',
-    icon: 'compass',
-  },
-  {
-    to: '/team',
-    title: 'Meet the Team',
-    text: 'The students and supervisors behind the society.',
-    icon: 'users',
-  },
-  {
-    to: '/events',
-    title: 'Events',
-    text: 'Workshops, competitions and showcases — upcoming and past.',
-    icon: 'calendar',
-  },
-  {
-    to: '/#join',
-    title: 'Join Us',
-    text: 'Who can join, member benefits and the application form.',
-    icon: 'plus',
-  },
-  {
-    to: '/contact',
-    title: 'Contact',
-    text: 'Reach the executive body or find us on campus.',
-    icon: 'mail',
-  },
+// Real numbers, counted from the team data (no made-up stats).
+const PATRONS = 2
+const CORE_TEAM = 5
+const teamPeople = teams.reduce((sum, t) => sum + t.leaders.length + t.members.length, 0)
+const stats = [
+  { value: teams.length, label: 'Teams', note: 'From technical to décor' },
+  { value: teamPeople + CORE_TEAM, label: 'Members', note: 'Students running the society' },
+  { value: PATRONS, label: 'Faculty patrons', note: 'Guiding our direction' },
+  { value: pillars.length, label: 'Ways to take part', note: pillars.map((p) => p.title).join(' · ') },
 ]
 
-const societyStats = [
-  { value: 150, label: 'Members' },
-  { value: 20, label: 'Events' },
-  { value: 12, label: 'Projects' },
-  { value: 8, label: 'Teams' },
-]
+const formatDate = (value) => {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+}
 
-export default function Home() {
-  const nextEvent = upcomingEvents[0]
-  const [joinPhase, setJoinPhase] = useState(null)
-  const [applicationId, setApplicationId] = useState(0)
-  const joinPhaseRef = useRef(null)
-  joinPhaseRef.current = joinPhase
-
-  const startJoinSequence = () => {
-    // Repeated Join clicks must not restart a form that is already opening.
-    if (joinPhaseRef.current && joinPhaseRef.current !== 'holding') return
-    joinPhaseRef.current = 'flying-bottom'
-    setApplicationId((id) => id + 1)
-    setJoinPhase('flying-bottom')
-  }
-
-  const closeJoin = () => setJoinPhase(null)
-  const handleFormError = (hasErrors) => setJoinPhase(hasErrors ? 'error' : 'form')
-  const handleFormSuccess = () => setJoinPhase('collecting')
-
-  useEffect(() => {
-    const step = JOIN_SEQUENCE[joinPhase]
-    if (!step?.next) return
-    const timer = window.setTimeout(() => setJoinPhase(step.next), step.duration)
-    return () => window.clearTimeout(timer)
-  }, [joinPhase])
-
-  const modalOpen = Boolean(joinPhase && joinPhase !== 'holding')
-  useEffect(() => {
-    if (!modalOpen) return
-    const originalOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = originalOverflow }
-  }, [modalOpen])
-
-  // Allow any page (header, footer, mobile nav) to trigger the join popup
-  // via a custom event — works on same page and after cross-page navigation.
-  const startJoinRef = useRef(null)
-  startJoinRef.current = startJoinSequence
-  useEffect(() => {
-    const handler = () => startJoinRef.current()
-    window.addEventListener('aucis:join', handler)
-    return () => window.removeEventListener('aucis:join', handler)
-  }, [])
-
+function Hero() {
   return (
-    <div className="home-page relative">
-      <FlyingRobot joinPhase={joinPhase} />
-
-      {joinPhase && (
-        <JoinFormOverlay
-          key={applicationId}
-          joinPhase={joinPhase}
-          onError={handleFormError}
-          onSuccess={handleFormSuccess}
-          onClose={closeJoin}
-        />
-      )}
-
-      {/* Hero */}
-<section className="relative overflow-hidden bg-ink">
-        <div className="container-page relative pb-24 pt-40 sm:pt-44 md:pt-16 lg:pb-28 lg:pt-20">
-          <div>
-            <Reveal>
-              <span className="eyebrow">
-                <span className="h-px w-8 bg-sand/50" />
-                {site.campus}
-              </span>
-            </Reveal>
-
-            <Reveal delay={90}>
-              <div className="mt-6 flex items-center gap-3 sm:gap-5">
-                <h1 className="text-[clamp(3.1rem,10vw,6.5rem)] leading-[0.92] tracking-[0.01em]">
-                  <span className="text-gradient">AUCIS</span>
-                </h1>
-              </div>
-            </Reveal>
-
-            <Reveal delay={160}>
-              <p className="mt-4 font-display text-2xl italic text-cream/70 sm:text-3xl">
-                {site.tagline}
-              </p>
-            </Reveal>
-
-            <Reveal delay={230}>
-              <p className="mt-7 max-w-xl text-base leading-relaxed text-cream/55">{site.intro}</p>
-            </Reveal>
-
-            <Reveal delay={300}>
-              <div className="mt-9 flex flex-wrap items-center gap-3">
-                <button type="button" onClick={startJoinSequence} className="btn-primary">
-                  Join AUCIS
-                  <Icon name="arrowRight" size={16} />
-                </button>
-                <Link to="/events" className="btn-ghost">
-                  Explore events
-                </Link>
-              </div>
-            </Reveal>
-
-            <Reveal delay={370}>
-              <div className="mt-12 flex flex-wrap gap-x-8 gap-y-3 text-[11px] uppercase tracking-[0.22em] text-cream/35">
-                {pillars.map((pillar) => (
-                  <span key={pillar.title} className="flex items-center gap-2">
-                    <span className="h-1 w-1 rounded-full bg-sand/70" />
-                    {pillar.title}
-                  </span>
-                ))}
-              </div>
-            </Reveal>
-          </div>
-        </div>
-      </section>
-
-      {/* Intro */}
-      <section className="relative border-y border-cream/5 bg-navy/25">
-        <div className="container-page robot-left grid gap-10 py-20 md:grid-cols-[0.8fr_1.2fr] md:items-start">
-          <Reveal>
-            <span className="eyebrow">
-              <span className="h-px w-8 bg-sand/50" />
-              Who we are
-            </span>
-            <h2 className="mt-5 text-3xl leading-tight sm:text-4xl">
-              A society for people who <span className="italic text-sand/90">build</span>.
-            </h2>
-          </Reveal>
-          <Reveal delay={120}>
-            <p className="text-base leading-relaxed text-cream/55">
-              AUCIS brings together students from every department at Air University Kamra who want
-              to do more than attend lectures. We run workshops that end in working projects,
-              competitions that test what you know, and talks that show where the field is going.
-              Whether you are writing your first line of code or shipping your tenth project, there
-              is a place for you here.
-            </p>
-            <p className="mt-4 text-base leading-relaxed text-cream/55">
-              Everything we do is member-led — built by students, for students, and reviewed by our
-              faculty supervisors.
-            </p>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* Society stats */}
-      <section className="container-page py-20">
-        <Reveal>
-          <div className="mb-8 text-center">
-            <span className="eyebrow justify-center">
-              <span className="h-px w-8 bg-sand/50" />
-              By the numbers
-            </span>
-            <h2 className="mt-5 text-3xl sm:text-4xl">A growing community of builders</h2>
-          </div>
-        </Reveal>
-
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {societyStats.map((stat, i) => (
-            <Reveal key={stat.label} delay={i * 80}>
-              <div className="surface h-full p-6 text-center sm:p-8">
-                <p className="text-4xl font-semibold tracking-tight text-sand sm:text-5xl">
-                  <CountUp value={stat.value} />
-                </p>
-                <p className="mt-3 text-[11px] uppercase tracking-[0.24em] text-cream/55">
-                  {stat.label}
-                </p>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-      </section>
-
-      {/* Upcoming event highlight */}
-      <section className="container-page robot-left py-20">
-        <Reveal>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="eyebrow">
-                <span className="h-px w-8 bg-sand/50" />
-                Upcoming
-              </span>
-              <h2 className="mt-5 text-3xl sm:text-4xl">Next on the calendar</h2>
-            </div>
+    <section className="relative overflow-hidden">
+      <div className="container-page grid items-center gap-10 py-10 sm:py-14 lg:grid-cols-[1fr_1fr] lg:gap-12 lg:py-16">
+        <Reveal className="min-w-0">
+          <span className="eyebrow eyebrow-line">{site.campus}</span>
+          <h1 className="h-display mt-6">
+            Learn. Lead.
+            <br />
+            <span className="accent">Innovate.</span>
+          </h1>
+          <p className="lead mt-6 max-w-[33rem]">{site.intro}</p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
-              to="/events"
-              className="group inline-flex items-center gap-2 text-[13px] text-cream/60 transition hover:text-cream"
+              to="/join"
+              className="btn-primary px-6"
+              onMouseEnter={() => robotSay('ThumbsUp', 'Great choice. See you inside!')}
+              onFocus={() => robotSay('ThumbsUp', 'Great choice. See you inside!')}
             >
-              All events
-              <Icon name="arrowRight" size={15} className="transition group-hover:translate-x-1" />
+              Join AUCIS
+              <Icon name="arrowUpRight" size={17} />
+            </Link>
+            <Link to="/team" className="btn-outline px-6">
+              Meet the team
             </Link>
           </div>
+          <ul className="mt-9 flex flex-wrap gap-2">
+            {pillars.map((p) => (
+              <li key={p.title} className="inline-flex items-center gap-2 rounded-md border border-line bg-soft px-3 py-1.5 text-[0.82rem] font-medium text-ink">
+                <Icon name={p.icon} size={15} className="text-brand" />
+                {p.title}
+              </li>
+            ))}
+          </ul>
         </Reveal>
 
-        <Reveal delay={120}>
-          {nextEvent ? (
-            <div className="surface mt-8 grid gap-8 p-8 md:grid-cols-[0.9fr_1.1fr] md:items-center">
-              <div className="aspect-[16/10] overflow-hidden rounded-xl border border-cream/10 bg-gradient-to-br from-depth via-navy to-ink">
-                {nextEvent.poster ? (
-                  <img
-                    src={nextEvent.poster}
-                    alt={`${nextEvent.title} poster`}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="grid h-full place-items-center">
-                    <Icon name="calendar" size={34} className="text-cream/20" />
-                  </div>
-                )}
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.24em] text-sand/75">
-                  {new Date(nextEvent.date).toLocaleDateString('en-GB', {
-                    day: 'numeric',
-                    month: 'long',
-                    year: 'numeric',
-                  })}
-                </p>
-                <h3 className="mt-3 text-2xl leading-snug sm:text-3xl">{nextEvent.title}</h3>
-                <p className="mt-2 flex items-center gap-2 text-xs text-cream/45">
-                  <Icon name="pin" size={14} />
-                  {nextEvent.venue}
-                </p>
-                <p className="mt-4 text-sm leading-relaxed text-cream/55">{nextEvent.description}</p>
-                {nextEvent.registerUrl && (
-                  <a
-                    href={nextEvent.registerUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-primary mt-6 text-[13px]"
-                  >
-                    Register
-                    <Icon name="arrowUpRight" size={15} />
-                  </a>
-                )}
-              </div>
+        <Reveal delay={100} className="min-w-0">
+          <div className="blueprint relative mx-auto aspect-[4/5] w-full max-w-[30rem] overflow-hidden rounded-xl border border-line sm:aspect-square">
+            <span className="absolute left-4 top-4 z-10 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-body sm:left-5 sm:top-5">
+              AUCIS · Mascot
+            </span>
+            <span className="absolute right-4 top-4 z-10 inline-flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-brand sm:right-5 sm:top-5">
+              <span className="h-1.5 w-1.5 rounded-full bg-brand" />
+              Online
+            </span>
+            <div className="absolute inset-x-0 bottom-0 top-8">
+              <RobotStage greeting="Hi! Welcome to AUCIS." />
             </div>
-          ) : (
-            <div className="surface mt-8 overflow-hidden">
-              <div className="relative grid gap-6 p-8 sm:grid-cols-[auto_1fr] sm:items-center sm:p-10">
-                <div className="grid h-16 w-16 place-items-center rounded-full border border-cream/10 bg-white/[0.03]">
-                  <Icon name="calendar" size={24} className="text-sand/70" />
-                </div>
-                <div>
-                  <h3 className="text-2xl">No event on the calendar yet</h3>
-                  <p className="mt-2 max-w-xl text-sm leading-relaxed text-cream/50">
-                    Our first event is being planned. Announcements will appear here — follow the
-                    society or check back soon.
-                  </p>
-                </div>
-              </div>
-              <div className="rule" />
-              <div className="grid gap-px bg-cream/5 sm:grid-cols-3">
-                {pillars.slice(0, 3).map((pillar) => (
-                  <div key={pillar.title} className="bg-ink/60 px-8 py-6">
-                    <p className="flex items-center gap-2 text-sm text-cream/80">
-                      <Icon name={pillar.icon} size={16} className="text-sand/80" />
-                      {pillar.title}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          </div>
         </Reveal>
-      </section>
+      </div>
+    </section>
+  )
+}
 
-      {/* Quick links */}
-      <section className="container-page pb-24">
-        <Reveal>
-          <h2 className="text-3xl sm:text-4xl">Find your way around</h2>
-        </Reveal>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {quickLinks.map((link, i) => (
-            <Reveal key={link.to} delay={i * 70}>
-              <Link
-                to={link.to}
-                onClick={link.to === '/#join' ? (e) => { e.preventDefault(); startJoinSequence() } : undefined}
-                className="surface surface-hover group flex h-full flex-col justify-between p-6"
-              >
-                <div>
-                  <span className="grid h-10 w-10 place-items-center rounded-full border border-cream/10 bg-white/[0.03] text-sand/80 transition group-hover:border-sand/40">
-                    <Icon name={link.icon} size={17} />
-                  </span>
-                  <h3 className="mt-5 text-xl">{link.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-cream/50">{link.text}</p>
-                </div>
-                <span className="mt-6 inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.24em] text-cream/40 transition group-hover:text-cream/80">
-                  Open
-                  <Icon name="arrowRight" size={14} className="transition group-hover:translate-x-1" />
-                </span>
-              </Link>
+function Stats() {
+  return (
+    <section className="border-y border-line bg-soft">
+      <div className="container-page py-8 sm:py-10">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
+          {stats.map((s, i) => (
+            <Reveal key={s.label} delay={i * 60} className="min-w-0 border-l-2 border-brand pl-4">
+              <dt className="text-[0.75rem] font-semibold uppercase tracking-[0.12em] text-body">{s.label}</dt>
+              <dd className="mt-1 font-display text-[clamp(2rem,1.6rem+1.6vw,2.8rem)] font-extrabold leading-none tracking-[-0.04em] text-ink">
+                {s.value}
+              </dd>
+              <dd className="mt-2 text-[0.8rem] leading-snug text-muted">{s.note}</dd>
             </Reveal>
           ))}
+        </dl>
+      </div>
+    </section>
+  )
+}
+
+function WhatWeDo() {
+  return (
+    <section className="section container-page grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+      <Reveal className="lg:sticky lg:top-[calc(var(--header-h)+2rem)] lg:self-start">
+        <SectionHeading
+          index={1}
+          eyebrow="What we do"
+          title={<>Four ways to turn ideas <span className="accent">into practice.</span></>}
+          description="Everything we run is member-led — built by students, for students, and reviewed by our faculty patrons."
+        />
+        <Link to="/about" className="link mt-7">
+          More about AUCIS
+          <Icon name="arrowRight" size={15} />
+        </Link>
+      </Reveal>
+
+      <ol className="grid gap-4 sm:grid-cols-2">
+        {pillars.map((p, i) => (
+          <Reveal as="li" key={p.title} delay={i * 70}>
+            <article className="card group h-full p-6 transition hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-[0_18px_40px_-24px_rgba(7,85,190,0.45)]">
+              <div className="flex items-center justify-between">
+                <span className="icon-chip transition group-hover:bg-brand group-hover:text-white">
+                  <Icon name={p.icon} size={19} />
+                </span>
+                <span className="font-mono text-[0.72rem] text-muted">{String(i + 1).padStart(2, '0')}</span>
+              </div>
+              <h3 className="mt-6 text-[1.3rem] tracking-[-0.025em]">{p.title}</h3>
+              <p className="mt-2.5 text-[0.92rem] leading-relaxed text-body">{p.text}</p>
+            </article>
+          </Reveal>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+function Benefits() {
+  return (
+    <section className="section container-page">
+      <Reveal>
+        <SectionHeading
+          index={2}
+          eyebrow="Why join"
+          side
+          title={<>What you get <span className="accent">as a member.</span></>}
+          description="Joining AUCIS is free and open to every department. Here is what membership gives you."
+        />
+      </Reveal>
+      <Reveal delay={80}>
+        <ul className="cell-grid mt-10 sm:grid-cols-2 lg:grid-cols-3">
+          {memberBenefits.map((b) => (
+            <li key={b} className="flex items-start gap-3.5 p-5 sm:p-6">
+              <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand text-white">
+                <Icon name="check" size={13} strokeWidth={2.6} />
+              </span>
+              <span className="text-[0.95rem] leading-relaxed text-ink">{b}</span>
+            </li>
+          ))}
+        </ul>
+      </Reveal>
+    </section>
+  )
+}
+
+function EventsAndCta() {
+  const nextEvent = upcomingEvents[0]
+  return (
+    <section className="container-page grid gap-5 pb-20 sm:pb-28 lg:grid-cols-[1fr_1.15fr]">
+      <Reveal>
+        <div className="card-soft flex h-full flex-col p-6 sm:p-8">
+          <div className="flex items-start justify-between gap-4">
+            <span className="eyebrow">03 / Next up</span>
+            <Icon name="calendar" size={22} className="text-brand" />
+          </div>
+          {nextEvent ? (
+            <>
+              <h3 className="mt-5 text-[1.5rem]">{nextEvent.title}</h3>
+              <p className="mt-2 text-[0.88rem] text-body">
+                {formatDate(nextEvent.date)}
+                {nextEvent.venue ? ` · ${nextEvent.venue}` : ''}
+              </p>
+              <p className="mt-4 text-[0.92rem] leading-relaxed text-body">{nextEvent.description}</p>
+            </>
+          ) : (
+            <>
+              <h3 className="mt-5 text-[1.5rem]">Our first event is being planned.</h3>
+              <p className="mt-4 text-[0.92rem] leading-relaxed text-body">
+                Dates for workshops, contests and talks will appear on the events page as soon as they are confirmed.
+              </p>
+            </>
+          )}
+          <Link to="/events" className="link mt-auto pt-7">
+            All events
+            <Icon name="arrowRight" size={15} />
+          </Link>
         </div>
-      </section>
-    </div>
+      </Reveal>
+
+      <Reveal delay={80}>
+        <div className="relative flex h-full flex-col overflow-hidden rounded-lg bg-brand p-6 text-white sm:p-8">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-[0.12]"
+            style={{
+              backgroundImage:
+                'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)',
+              backgroundSize: '2.25rem 2.25rem',
+            }}
+          />
+          <div className="relative">
+            <p className="text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-white/80">Become a member</p>
+            <h3 className="mt-5 max-w-md text-[clamp(1.6rem,1.3rem+1.2vw,2.2rem)] text-white">
+              Ready to build something with us?
+            </h3>
+            <p className="mt-4 max-w-md text-[0.95rem] leading-relaxed text-white/85">
+              The application takes about five minutes. Pick a team, tell us what interests you, and we’ll take it from there.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link to="/join" className="inline-flex min-h-[2.875rem] items-center gap-2 rounded-md bg-white px-5 font-semibold text-[#0755be] transition hover:bg-white/90">
+                Apply now
+                <Icon name="arrowUpRight" size={16} />
+              </Link>
+              <Link to="/contact" className="inline-flex min-h-[2.875rem] items-center gap-2 rounded-md border border-white/40 px-5 font-semibold text-white transition hover:bg-white/10">
+                Ask a question
+              </Link>
+            </div>
+          </div>
+        </div>
+      </Reveal>
+    </section>
+  )
+}
+
+export default function Home() {
+  return (
+    <>
+      <Hero />
+      <Stats />
+      <WhatWeDo />
+      <Benefits />
+      <EventsAndCta />
+    </>
   )
 }
