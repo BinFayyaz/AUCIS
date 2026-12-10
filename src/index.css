@@ -391,6 +391,92 @@
   }
 }
 
+/* Cheat-code dance: the robot leaves its card and dances on the whole page. */
+.robot-dance-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  animation: disco-fade 600ms ease both;
+}
+
+.disco-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(
+    115% 90% at 50% 55%,
+    rgba(8, 14, 40, 0.4) 0%,
+    rgba(3, 5, 16, 0.84) 68%,
+    rgba(2, 3, 10, 0.94) 100%
+  );
+  animation: disco-fade 500ms ease both;
+}
+
+.disco-beam {
+  position: absolute;
+  top: -14%;
+  left: 50%;
+  width: 46vmax;
+  height: 132vh;
+  margin-left: -23vmax;
+  transform-origin: 50% 0;
+  background: linear-gradient(to bottom, var(--beam) 0%, transparent 70%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0% 100%);
+  filter: blur(8px);
+  mix-blend-mode: screen;
+  animation: disco-sweep 5.5s ease-in-out infinite alternate;
+}
+
+.disco-beam:nth-child(2n) {
+  animation-direction: alternate-reverse;
+}
+
+.disco-hint {
+  position: fixed;
+  z-index: 70;
+  left: 50%;
+  bottom: 1.6rem;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(6, 10, 26, 0.6);
+  padding: 0.5rem 1.1rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  animation: disco-fade 500ms ease both;
+}
+
+@keyframes disco-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes disco-sweep {
+  from {
+    transform: rotate(-22deg);
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.85;
+  }
+  to {
+    transform: rotate(22deg);
+    opacity: 0.45;
+  }
+}
+
 /* Lighter blue for text on the dark theme, so it stays easy to read. */
 [data-theme='dark'] .text-brand {
   color: rgb(var(--c-sky));

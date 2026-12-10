@@ -26,6 +26,8 @@ import {
   MeshBasicMaterial,
   PerspectiveCamera,
   PlaneGeometry,
+  PointLight,
+  RepeatWrapping,
   Scene,
   SRGBColorSpace,
   Vector3,
@@ -42,6 +44,67 @@ const PALETTE = {
 const FADE = 0.4 // seconds for every cross-fade
 const BASE_YAW = -0.32 // turned a little towards the page text
 const GESTURES = ['Wave', 'ThumbsUp', 'Yes']
+
+// Cheat-code dance: the clip is 3.33 s long, so stage moves change on its half-beat.
+const DANCE_BEAT = 3.333 / 2
+const DANCE_MOVES = [
+  { x: 0, spin: 0 }, // centre pose
+  { x: -0.5, spin: 0 }, // moonwalk glide left
+  { x: 0.5, spin: 0 }, // glide right
+  { x: 0, spin: Math.PI * 2 }, // full spin
+  { x: -0.35, spin: 0 },
+  { x: 0.35, spin: 0 },
+  { x: 0, spin: -Math.PI * 2 }, // spin back
+  { x: 0, spin: 0 },
+]
+const DISCO_HUES = [330, 190, 275, 48]
+
+/** Mirror-ball floor + orbiting coloured lights for the cheat-code dance. */
+function buildDisco(height) {
+  const group = new Group()
+
+  const size = 512
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#04060f'
+  ctx.fillRect(0, 0, size, size)
+  for (let i = 0; i < 110; i += 1) {
+    const x = Math.random() * size
+    const y = Math.random() * size
+    const r = 5 + Math.random() * 16
+    const hue = DISCO_HUES[i % DISCO_HUES.length]
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, `hsla(${hue}, 100%, 72%, 0.9)`)
+    g.addColorStop(1, `hsla(${hue}, 100%, 50%, 0)`)
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  const tex = new CanvasTexture(canvas)
+  tex.colorSpace = SRGBColorSpace
+  tex.wrapS = tex.wrapT = RepeatWrapping
+  tex.repeat.set(4, 4)
+
+  const floor = new Mesh(
+    new PlaneGeometry(1, 1),
+    new MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.9, depthWrite: false }),
+  )
+  floor.rotation.x = -Math.PI / 2
+  floor.position.y = 0.002
+  floor.scale.setScalar(height * 18)
+  group.add(floor)
+
+  const lights = DISCO_HUES.map((hue, i) => {
+    const light = new PointLight(new Color(`hsl(${hue}, 100%, 62%)`), 1.35, 0, 0)
+    light.userData.phase = (i / DISCO_HUES.length) * Math.PI * 2
+    group.add(light)
+    return light
+  })
+
+  return { group, floor, lights }
+}
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 // Frame-rate independent smoothing.
@@ -137,7 +200,7 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
   const actions = {}
   for (const clip of gltf.animations) {
     const action = mixer.clipAction(clip)
-    if (clip.name === 'Idle') {
+    if (clip.name === 'Idle' || clip.name === 'Dance') {
       action.setLoop(LoopRepeat, Infinity)
     } else {
       action.setLoop(LoopOnce, 1)
@@ -163,6 +226,16 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
   let nextAutoAt = 0
   let elapsed = 0
 
+  // Cheat-code dance state
+  let dancing = false
+  let danceTime = 0
+  let danceStep = -1
+  let danceSide = 0
+  let danceSpin = 0
+  let disco = null
+  let stageEl = null
+  const stageView = { halfWidth: 1 }
+
   mixer.addEventListener('finished', (e) => {
     if (e.action === actions.Idle) return
     busy = false
@@ -173,7 +246,7 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
 
   /** Play a gesture. Ignored while another gesture is still running unless forced. */
   const gesture = (name, { force = false, message } = {}) => {
-    if (!actions[name] || (busy && !force)) return false
+    if (dancing || !actions[name] || (busy && !force)) return false
     busy = true
     expressionTarget = name === 'Jump' ? 0.7 : 0
     fadeTo(name)
@@ -203,7 +276,27 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
   window.addEventListener('pointermove', onPointerMove, { passive: true })
 
   // --- Size ---
+  /** Full-screen framing used while the robot dances on the whole page. */
+  const fitDance = () => {
+    if (!stageEl) return
+    const w = stageEl.clientWidth || window.innerWidth || 1
+    const h = stageEl.clientHeight || window.innerHeight || 1
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    const halfFov = (camera.fov * Math.PI) / 360
+    const dist = height / (2 * 0.78 * Math.tan(halfFov)) // robot fills ~78% of the screen height
+    camera.position.set(0, height * 0.52, dist)
+    camera.lookAt(0, height * 0.46, 0)
+    camera.updateProjectionMatrix()
+    stageView.halfWidth = Math.tan(halfFov) * dist * camera.aspect
+    requestRender()
+  }
+
   const fit = () => {
+    if (dancing) {
+      fitDance()
+      return
+    }
     const w = container.clientWidth || 1
     const h = container.clientHeight || 1
     renderer.setSize(w, h, false)
@@ -241,19 +334,27 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
       if (torso) torso.rotation.y -= applied.torsoY
       mixer.update(dt)
 
-      // When the pointer has been still for a while, glance around now and then.
-      if (elapsed - lastPointerAt > 4) {
-        if (elapsed > glanceAt) {
-          targetX = (Math.random() - 0.5) * 0.8
-          targetY = (Math.random() - 0.6) * 0.3
-          glanceAt = elapsed + 2.5 + Math.random() * 3
+      if (dancing) {
+        // No pointer chasing on stage: face the crowd and work the choreography.
+        lookX = damp(lookX, 0, 4, dt)
+        lookY = damp(lookY, 0, 4, dt)
+        updateDance(dt)
+      } else {
+        // When the pointer has been still for a while, glance around now and then.
+        if (elapsed - lastPointerAt > 4) {
+          if (elapsed > glanceAt) {
+            targetX = (Math.random() - 0.5) * 0.8
+            targetY = (Math.random() - 0.6) * 0.3
+            glanceAt = elapsed + 2.5 + Math.random() * 3
+          }
         }
+
+        const follow = busy ? 0.35 : 1
+        lookX = damp(lookX, targetX * follow, 4, dt)
+        lookY = damp(lookY, targetY * follow, 4, dt)
+        rig.rotation.y = BASE_YAW + lookX * 0.35
       }
 
-      const follow = busy ? 0.35 : 1
-      lookX = damp(lookX, targetX * follow, 4, dt)
-      lookY = damp(lookY, targetY * follow, 4, dt)
-      rig.rotation.y = BASE_YAW + lookX * 0.35
       applied.torsoY = lookX * 0.18
       applied.headY = lookX * 0.55
       applied.headX = lookY * 0.28
@@ -275,6 +376,86 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     }
 
     renderer.render(scene, camera)
+  }
+
+  /** Move the robot across the whole page and keep the disco lights running. */
+  function updateDance(dt) {
+    danceTime += dt
+    const step = Math.floor(danceTime / DANCE_BEAT)
+    if (step !== danceStep) {
+      danceStep = step
+      const move = DANCE_MOVES[step % DANCE_MOVES.length]
+      danceSide = move.x
+      danceSpin += move.spin
+    }
+
+    const maxX = Math.max(0, stageView.halfWidth - height * 0.34)
+    rig.position.x = damp(rig.position.x, danceSide * maxX, 2.4, dt)
+    rig.rotation.y = damp(rig.rotation.y, danceSpin, 2.2, dt)
+    rig.rotation.z = damp(rig.rotation.z, -danceSide * 0.07, 2.6, dt)
+
+    if (!disco) return
+    const radius = height * 2.6
+    disco.lights.forEach((light, i) => {
+      const angle = danceTime * 1.7 + light.userData.phase
+      light.position.set(
+        Math.cos(angle) * radius,
+        height * (1.7 + 0.45 * Math.sin(angle * 1.7 + i)),
+        Math.sin(angle) * radius,
+      )
+      light.color.setHSL((danceTime * 0.22 + i * 0.25) % 1, 1, 0.6)
+    })
+    disco.floor.rotation.z = danceTime * 0.22
+  }
+
+  /** Cheat code: dance on the whole page. Returns false when it cannot start. */
+  const dance = () => {
+    if (reducedMotion || dancing || !actions.Dance) return false
+    dancing = true
+    busy = true
+    expressionTarget = 0.6
+    danceTime = 0
+    danceStep = -1
+    danceSide = 0
+    danceSpin = 0
+    rig.position.x = 0
+    rig.rotation.z = 0
+    fadeTo('Dance')
+
+    if (!disco) disco = buildDisco(height)
+    scene.add(disco.group)
+
+    // The robot leaves its card: the canvas moves to a full-page stage.
+    stageEl = document.createElement('div')
+    stageEl.className = 'robot-dance-stage'
+    stageEl.appendChild(renderer.domElement)
+    document.body.appendChild(stageEl)
+    fitDance()
+    window.addEventListener('resize', fitDance)
+    sync()
+    requestRender()
+    return true
+  }
+
+  const stopDance = () => {
+    if (!dancing) return
+    dancing = false
+    busy = false
+    expressionTarget = 0
+    nextAutoAt = elapsed + 6
+    fadeTo('Idle')
+
+    if (disco) scene.remove(disco.group)
+    window.removeEventListener('resize', fitDance)
+    if (stageEl) {
+      container.appendChild(renderer.domElement)
+      stageEl.remove()
+      stageEl = null
+    }
+    rig.position.x = 0
+    rig.rotation.set(0, BASE_YAW, 0)
+    fit()
+    requestRender()
   }
 
   function start() {
@@ -300,7 +481,7 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
     })
   }
 
-  const sync = () => (wanted && !document.hidden ? start() : stop())
+  const sync = () => ((dancing || wanted) && !document.hidden ? start() : stop())
   document.addEventListener('visibilitychange', sync)
 
   fit()
@@ -319,7 +500,12 @@ export async function createRobotScene(container, { url, onGesture, reducedMotio
       if (reducedMotion) return
       setTimeout(() => gesture('Wave', { force: true, message }), 350)
     },
+    dance,
+    stopDance,
+    isDancing: () => dancing,
     dispose() {
+      if (dancing) stopDance()
+      if (disco && !disco.group.parent) scene.add(disco.group) // let the sweep below free it too
       stop()
       ro.disconnect()
       window.removeEventListener('pointermove', onPointerMove)
