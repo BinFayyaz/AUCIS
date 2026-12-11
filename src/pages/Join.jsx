@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import Reveal from '../components/Reveal.jsx'
 import RobotStage, { robotSay } from '../components/RobotStage.jsx'
@@ -17,9 +18,19 @@ const steps = [
   ['Join the WhatsApp group', 'After applying, join the community group so you don’t miss any updates.'],
 ]
 
-const RecruitLink = ({ className, children }) => (
+/** Theme currently applied to the page by the header switch. */
+function currentTheme() {
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
+}
+
+/** The recruitment portal opens on the theme we are already using. */
+function recruitmentHref(theme) {
+  return `${site.recruitmentUrl}t?q=${theme}`
+}
+
+const RecruitLink = ({ href, className, children }) => (
   <a
-    href={site.recruitmentUrl}
+    href={href}
     target="_blank"
     rel="noopener noreferrer"
     className={className}
@@ -31,6 +42,17 @@ const RecruitLink = ({ className, children }) => (
 )
 
 export default function Join() {
+  const [theme, setTheme] = useState(currentTheme)
+
+  // Follow the header switch so the link always matches the visible theme.
+  useEffect(() => {
+    const observer = new MutationObserver(() => setTheme(currentTheme()))
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => observer.disconnect()
+  }, [])
+
+  const recruitHref = recruitmentHref(theme)
+
   return (
     <>
       <section className="border-b border-line bg-soft">
@@ -44,7 +66,7 @@ export default function Join() {
               Every department and every experience level is welcome. Applications are open on the AUCIS recruitment website.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <RecruitLink className="btn-primary px-6">
+              <RecruitLink href={recruitHref} className="btn-primary px-6">
                 Apply on the recruitment website
                 <Icon name="arrowUpRight" size={17} />
               </RecruitLink>
@@ -100,7 +122,7 @@ export default function Join() {
             </div>
 
             <div className="p-6 sm:p-8">
-              <RecruitLink className="btn-primary w-full">
+              <RecruitLink href={recruitHref} className="btn-primary w-full">
                 Open the application form
                 <Icon name="arrowUpRight" size={17} />
               </RecruitLink>
