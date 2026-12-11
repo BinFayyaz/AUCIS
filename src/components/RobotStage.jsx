@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 // Each gesture can have one line or a list. With a list, the robot picks
 // one at random (and never the same line twice in a row).
@@ -17,6 +18,17 @@ const DEFAULT_LINES = {
 }
 
 const TAP_ORDER = ['ThumbsUp', 'Yes', 'Wave', 'Jump']
+
+// Hidden cheat code: type this anywhere on the page and the robot takes the stage.
+const DANCE_CODE = 'jackson'
+const DANCE_LENGTH = 30000
+const DANCE_SONG = '/audio/moonwalk-theme.mp3'
+const DISCO_BEAMS = [
+  { color: 'rgba(255, 45, 117, 0.55)', duration: '5.2s', delay: '0s' },
+  { color: 'rgba(58, 209, 255, 0.5)', duration: '6.1s', delay: '-1.2s' },
+  { color: 'rgba(180, 75, 255, 0.5)', duration: '4.6s', delay: '-2.4s' },
+  { color: 'rgba(255, 212, 0, 0.42)', duration: '6.8s', delay: '-3.1s' },
+]
 
 import { afterIntro } from '../lib/robotEvents.js'
 
@@ -39,10 +51,12 @@ function canUseWebGL() {
 export default function RobotStage({ lines = DEFAULT_LINES, greeting, className = '', hint = 'Tap the robot' }) {
   const boxRef = useRef(null)
   const apiRef = useRef(null)
+  const audioRef = useRef(null)
   const tapRef = useRef(0)
   const bubbleTimer = useRef(0)
   const [status, setStatus] = useState('loading') // loading | ready | fallback
   const [bubble, setBubble] = useState(null)
+  const [dancing, setDancing] = useState(false)
   const lastLine = useRef('')
   const linesRef = useRef(lines)
   linesRef.current = lines
@@ -135,6 +149,60 @@ export default function RobotStage({ lines = DEFAULT_LINES, greeting, className 
     }
   }, [greeting])
 
+  // Cheat code: typing "jackson" anywhere on the page starts the full-page dance.
+  useEffect(() => {
+    let typed = ''
+    let timer = 0
+
+    const end = () => {
+      window.clearTimeout(timer)
+      apiRef.current?.stopDance()
+      setDancing(false)
+    }
+
+    const begin = () => {
+      if (!apiRef.current?.dance()) return
+      setDancing(true)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(end, DANCE_LENGTH)
+    }
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        if (apiRef.current?.isDancing()) end()
+        return
+      }
+      if (e.key.length !== 1) return
+      const el = e.target
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+      typed = (typed + e.key.toLowerCase()).slice(-DANCE_CODE.length)
+      if (typed === DANCE_CODE) {
+        typed = ''
+        begin()
+      }
+    }
+
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.clearTimeout(timer)
+    }
+  }, [])
+
+  // The dance has its own soundtrack; the keypress that starts it counts as a gesture.
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio) return undefined
+    if (dancing) {
+      audio.currentTime = 0
+      audio.volume = 0.55
+      audio.play().catch(() => {})
+    } else {
+      audio.pause()
+    }
+    return () => audio.pause()
+  }, [dancing])
+
   const onTap = () => {
     const api = apiRef.current
     if (!api) return
@@ -143,7 +211,8 @@ export default function RobotStage({ lines = DEFAULT_LINES, greeting, className 
   }
 
   return (
-    <div className={`relative h-full w-full ${className}`}>
+    <>
+      <div className={`relative h-full w-full ${className}`}>
       {/* Speech bubble */}
       <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-4" aria-live="polite">
         {bubble && (
@@ -152,6 +221,8 @@ export default function RobotStage({ lines = DEFAULT_LINES, greeting, className 
           </p>
         )}
       </div>
+
+      <audio ref={audioRef} src={DANCE_SONG} loop preload="none" className="hidden" aria-hidden="true" />
 
       <button
         type="button"
@@ -175,11 +246,31 @@ export default function RobotStage({ lines = DEFAULT_LINES, greeting, className 
         </div>
       )}
 
-      {status === 'ready' && hint && (
-        <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-[0.72rem] font-medium uppercase tracking-[0.14em] text-muted">
-          {hint}
-        </p>
-      )}
-    </div>
+        {status === 'ready' && hint && (
+          <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-[0.72rem] font-medium uppercase tracking-[0.14em] text-muted">
+            {hint}
+          </p>
+        )}
+      </div>
+
+      {dancing &&
+        createPortal(
+          <>
+            <div className="disco-stage" aria-hidden="true">
+              {DISCO_BEAMS.map((beam) => (
+                <span
+                  key={beam.color}
+                  className="disco-beam"
+                  style={{ '--beam': beam.color, animationDuration: beam.duration, animationDelay: beam.delay }}
+                />
+              ))}
+            </div>
+            <p className="disco-hint" role="status">
+              Dance mode · press Esc to stop
+            </p>
+          </>,
+          document.body,
+        )}
+    </>
   )
 }
